@@ -6,5 +6,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <!-- Tests use CallerFilePath to read source files from the checkout. -->
+    <DeterministicSourcePaths Condition="$(MSBuildProjectName.EndsWith('.Tests'))">false</DeterministicSourcePaths>
+    <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release' Or '$(CI)' == 'true' Or '$(CI)' == '1'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
+  <!-- A source archive has no Git provider to supply the repository root. -->
+  <ItemGroup Condition="'$(ContinuousIntegrationBuild)' == 'true' And !Exists('$(MSBuildThisFileDirectory).git')">
+    <SourceRoot Include="$(MSBuildThisFileDirectory)" />
+  </ItemGroup>
 </Project>

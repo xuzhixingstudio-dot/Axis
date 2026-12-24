@@ -20,7 +20,3 @@ obj/
 *.log
 .env.local
 TestResults/
-
-.claude/
-src/.claude/
-src/adapters/.claude/

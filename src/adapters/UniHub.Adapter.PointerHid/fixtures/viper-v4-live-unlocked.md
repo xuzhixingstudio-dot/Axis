@@ -1,6 +1,6 @@
 # Reference · Viper V4 Pro 接收器实测
 
-2026-12-21 04:20 UTC，Windows 11，1532:00E6。见 [27 组完整 Windows 请求与响应](viper-v4-live-unlocked.json)。只有两条设置命令，均为 07/15。未读序列号，未发固件、配对、唤醒或未知设置命令。未停止原有应用。
+Windows 11，1532:00E6。见 [27 组完整 Windows 请求与响应](viper-v4-live-unlocked.json)。只有两条设置命令，均为 07/15。未读序列号，未发固件、配对、唤醒或未知设置命令。未停止原有应用。
 
 ## 通道
 

@@ -1,6 +1,6 @@
 {
   "host": "Reference",
-  "observedUtc": "2026-12-20T15:29:03Z",
+  "observedUtc": "2026-01-01T00:00:00Z",
   "method": "SetupAPI present HID interfaces, parent IDs and HidP_GetCaps only",
   "serialNumbers": "omitted",
   "access": "Read",

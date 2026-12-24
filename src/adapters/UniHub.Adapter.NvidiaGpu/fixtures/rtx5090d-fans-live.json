@@ -52,7 +52,7 @@
   "log": [
     {
       "step": "baseline",
-      "time": "2026-12-21T02:22:41.4142654-05:00",
+      "time": "2026-01-01T15:53:38.4142654Z",
       "elapsedMs": 0,
       "status": "Success",
       "policy": [
@@ -70,7 +70,7 @@
     },
     {
       "step": "before fan 0",
-      "time": "2026-12-21T02:22:41.4496398-05:00",
+      "time": "2026-01-01T15:53:38.4496398Z",
       "elapsedMs": 0,
       "status": "Success",
       "policy": [
@@ -88,7 +88,7 @@
     },
     {
       "step": "fan 0 target 35%",
-      "time": "2026-12-21T02:22:43.4617367-05:00",
+      "time": "2026-01-01T15:53:40.4617367Z",
       "elapsedMs": 2012,
       "status": "Success",
       "policy": [
@@ -106,7 +106,7 @@
     },
     {
       "step": "explicit release verified",
-      "time": "2026-12-21T02:22:43.4646297-05:00",
+      "time": "2026-01-01T15:53:40.4646297Z",
       "elapsedMs": 2014,
       "status": "Success",
       "policy": [
@@ -124,7 +124,7 @@
     },
     {
       "step": "coast",
-      "time": "2026-12-21T02:22:44.4755365-05:00",
+      "time": "2026-01-01T15:53:41.4755365Z",
       "elapsedMs": 3025,
       "status": "Success",
       "policy": [
@@ -142,7 +142,7 @@
     },
     {
       "step": "before fan 1",
-      "time": "2026-12-21T02:22:44.476513-05:00",
+      "time": "2026-01-01T15:53:41.476513Z",
       "elapsedMs": 3026,
       "status": "Success",
       "policy": [
@@ -160,7 +160,7 @@
     },
     {
       "step": "fan 1 target 35%",
-      "time": "2026-12-21T02:22:46.4851439-05:00",
+      "time": "2026-01-01T15:53:43.4851439Z",
       "elapsedMs": 2008,
       "status": "Success",
       "policy": [
@@ -178,7 +178,7 @@
     },
     {
       "step": "explicit release verified",
-      "time": "2026-12-21T02:22:46.4866474-05:00",
+      "time": "2026-01-01T15:53:43.4866474Z",
       "elapsedMs": 2010,
       "status": "Success",
       "policy": [
@@ -196,7 +196,7 @@
     },
     {
       "step": "coast",
-      "time": "2026-12-21T02:22:47.5015148-05:00",
+      "time": "2026-01-01T15:53:44.5015148Z",
       "elapsedMs": 3025,
       "status": "Success",
       "policy": [
@@ -214,7 +214,7 @@
     },
     {
       "step": "before fan 2",
-      "time": "2026-12-21T02:22:47.5023623-05:00",
+      "time": "2026-01-01T15:53:44.5023623Z",
       "elapsedMs": 3025,
       "status": "Success",
       "policy": [
@@ -232,7 +232,7 @@
     },
     {
       "step": "fan 2 target 35%",
-      "time": "2026-12-21T02:22:49.509267-05:00",
+      "time": "2026-01-01T15:53:46.509267Z",
       "elapsedMs": 2006,
       "status": "Success",
       "policy": [
@@ -250,7 +250,7 @@
     },
     {
       "step": "periodic sample suppressed, independent deadline",
-      "time": "2026-12-21T02:22:50.5624709-05:00",
+      "time": "2026-01-01T15:53:47.5624709Z",
       "elapsedMs": 3060,
       "status": "SensorTimeout",
       "policy": [
@@ -268,7 +268,7 @@
     },
     {
       "step": "explicit release verified",
-      "time": "2026-12-21T02:22:50.563307-05:00",
+      "time": "2026-01-01T15:53:47.563307Z",
       "elapsedMs": 3060,
       "status": "Success",
       "policy": [
@@ -286,7 +286,7 @@
     },
     {
       "step": "coast",
-      "time": "2026-12-21T02:22:51.5688903-05:00",
+      "time": "2026-01-01T15:53:48.5688903Z",
       "elapsedMs": 4066,
       "status": "Success",
       "policy": [

@@ -2,7 +2,7 @@
 
 ## Falchion Ace 75 HE · 0B05:1C7D
 
-### 2026-12-21 07:21–07:28 UTC · Gear Link 7293 对照与 Reference 往返
+### Gear Link 7293 对照与 Reference 往返
 
 **适用范围**　[机型清单](https://gearlink.asus.com/view/7293/manifest.json) 指向 m705、USB、1.00.25、构建 7293-1794792507-8420ef。静态核对 [main 设置页](https://gearlink.asus.com/view/7293/main-1.00.25-7293-1794792507-8420ef.js)、[命令与键表](https://gearlink.asus.com/view/7293/chunk-1.00.25-7293-1794792507-8420ef-qSs6sZ_M.js)、[公共常量](https://gearlink.asus.com/view/7293/chunk-1.00.25-7293-1794792507-8420ef-EyAEYd6l.js) 和 [preload](https://gearlink.asus.com/view/7293/preload-1.00.25-7293-1794792507-8420ef.js)。设备工厂选择 M705 → Zv，继承旧版磁轴协议。共用包也含其他设备的新版协议，不据此推定本机支持。本文是用户配置与诊断协议，排除升级、擦除、重置、宏和持久化操作。历史记录以各次当时结论为准。
 
@@ -175,7 +175,7 @@
 - 适配器采信 `01`–`04`。`00` 与固件未填写该字段无法区分，`F0` 不指明颜色，两者都交给用户选择或协议包默认。读到的原始码显示在键盘页「硬件与协议细节」的「外观色码」，便于核对。黑色样机实读为 `00` 后可放开该映射。
 - 每次连接最多读两次，在参数读取成功之后进行。无回复不影响其他设置。
 
-### 2026-12-21 04:17–04:18 UTC · Reference 单项写入与恢复
+### Reference 单项写入与恢复
 
 [脱敏 65 B 往返记录](fixtures/falchion-live-write-roundtrip.json)包含每项 SET、ACK、独立 GET 及恢复帧。唯一 MI_01 FF00/1，槽 6/6。每次从 [28 项读取基线](fixtures/falchion-75he-live.json) 开始，恢复并逐字节复核后才进行下一项。磁轴及 Fn 另比对 83 键的三组配置 GET（`25 04/09/06`），共 277 份。仅读取配置，无按键事件。未发送保存命令。
 
@@ -195,7 +195,7 @@ Speed Tap 已关闭，遵守只允许关闭的约束。其他槽无法预检 SOC
 
 仅限显式确认。每次重读槽位、连接、软件模式和目标配置块，SET 后另发 GET，失配即停止并提示目标和实值。刷新后可手动重试。`Release()` 等待在途操作释放句柄，至 `Reconnect()` 前禁止重开。通用快照仍只读，现有宿主界面只接入亮度。下文为各次历史记录。
 
-### 2026-12-21 03:29 UTC · Reference 静态亮度往返
+### Reference 静态亮度往返
 
 唯一匹配的 MI_01、FF00/1、ID 00，输入输出均为 65 B。先核对槽位 6/6、效果 0、有线连接、软件模式关闭、动态照明关闭、模拟灯效关闭，再重复读取静态块。下表列出实测前缀，每帧其余字节均为 00。偏移从报告 ID 开始计数。
 
@@ -225,9 +225,9 @@ Speed Tap 已关闭，遵守只允许关闭的约束。其他槽无法预检 SOC
 
 DKS、Mod Tap 等留待抓包。运行 `pwsh -File scripts/parse-webhid-log.ps1` 查看浏览器采集说明，`-Snippet` 仅输出监听代码。差分仅作候选证据，不能用于自动回放。只保留列入范围的配置报文，拒绝超长日志、密集流和无效校验，不保证识别任意未知固件流，升级期间禁用。备用的 `scripts/install-usbpcap.ps1 -Prepare -WhatIf` 只预览准备步骤。
 
-### 2026-12-21 02:54 UTC · Reference 只读复测
+### Reference 只读复测
 
-[完整记录](fixtures/falchion-75he-live.json)仅含 MI_01 FF00/1、报告 ID 00 的控制查询和回复，不含设备路径、序列号或击键事件。28 种 GET 有匹配的 65 字节回复。02:58 UTC 用新驱动 `Driver.ReadLive()` 读到同样的参数。工作台原有 `Probe.ReadProfile()` 仍只查槽位。
+[完整记录](fixtures/falchion-75he-live.json)仅含 MI_01 FF00/1、报告 ID 00 的控制查询和回复，不含设备路径、序列号或击键事件。28 种 GET 有匹配的 65 字节回复。随后用新驱动 `Driver.ReadLive()` 读到同样的参数。工作台原有 `Probe.ReadProfile()` 仍只查槽位。
 
 依据 [rigstats 研究](https://github.com/dvalfrid/rigstats/blob/3be6cdf96fcbae309b087974789a62357d7e5678/docs/keyboard-research.md)、[G-Helper](https://github.com/seerge/g-helper/blob/main/app/Peripherals/Keyboard/AsusKeyboard.cs) 和 Gear Link [m705 清单](https://gearlink.asus.com/view/7293/manifest.json)、[机型刷新逻辑](https://gearlink.asus.com/view/7293/main-1.00.25-7293-1794792507-8420ef.js)、[命令定义](https://gearlink.asus.com/view/7293/chunk-1.00.25-7293-1794792507-8420ef-qSs6sZ_M.js)、[回报率枚举](https://gearlink.asus.com/view/7293/preload-1.00.25-7293-1794792507-8420ef.js)。Gear Link 版本 1.00.25，静态核对，未运行网页。以下省略报告 ID，偏移包含 ID。磁轴单位为 0.01 mm，多字节值为小端。
 
@@ -250,7 +250,7 @@ DKS、Mod Tap 等留待抓包。运行 `pwsh -File scripts/parse-webhid-log.ps1`
 
 ### 早期单次读取
 
-2026-12-21 01:46:51 UTC 本机单次只读实测。[枚举](fixtures/reference-keyboard.json) 与 HID 值描述符确认唯一 MI_01、FF00/1、输入和输出均为 65 字节、ID 均为 0、无 Feature。向该集合发出一次 Windows 输出报告 `00 12 00` 加 62 个零，收到 [65 字节匹配回复](fixtures/falchion-get-version.json)，前缀为 `00 12 00 00 00 47 00 01 00 06 00 06`。按 [配置字段定义](https://github.com/dvalfrid/rigstats/blob/3be6cdf96fcbae309b087974789a62357d7e5678/sensor-sidecar/Control/Lighting/KeyboardProfiles.cs)，偏移 9 和 11 分别表示共 6 槽、当前槽 6。未推断版本字符串、键程、RT 状态或写权限。
+本机单次只读实测。[枚举](fixtures/reference-keyboard.json) 与 HID 值描述符确认唯一 MI_01、FF00/1、输入和输出均为 65 字节、ID 均为 0、无 Feature。向该集合发出一次 Windows 输出报告 `00 12 00` 加 62 个零，收到 [65 字节匹配回复](fixtures/falchion-get-version.json)，前缀为 `00 12 00 00 00 47 00 01 00 06 00 06`。按 [配置字段定义](https://github.com/dvalfrid/rigstats/blob/3be6cdf96fcbae309b087974789a62357d7e5678/sensor-sidecar/Control/Lighting/KeyboardProfiles.cs)，偏移 9 和 11 分别表示共 6 槽、当前槽 6。未推断版本字符串、键程、RT 状态或写权限。
 
 [OpenRGB 的 GetVersion](https://github.com/CalcProgrammer1/OpenRGB/blob/e4ed1f9392cb081fa683917d9aa91d9baec9bc05/Controllers/AsusAuraUSBController/AsusAuraKeyboardController/AsusAuraKeyboardController.cpp) 可核对封装，旧型号表不能单独证明此 PID。[RIGStats](https://github.com/dvalfrid/rigstats/blob/3be6cdf96fcbae309b087974789a62357d7e5678/sensor-sidecar/Control/Lighting/AsusKeyboardDevice.cs) 明列 1C7D 并通过 Ask 调用 12/00。未向 Omni 或键盘输入集合发包。工作台仅向唯一匹配的控制集合发送 12/00 只读查询，500 ms 超时后保留未知状态。没有切槽命令。
 

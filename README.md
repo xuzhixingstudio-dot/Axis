@@ -5,6 +5,8 @@
 
 # Axis (执一)
 
+**[Illustrated User Guide](docs/USER_GUIDE.md)** · Start in 3 minutes, then follow the screenshots to adjust your display, switch audio and manage lighting.
+
 **One native Windows 11 control center for the hardware on your desk.** Use Axis to tune your mouse and monitor, route audio or return fan control to the hardware. The desktop app uses WinUI 3 and Win2D, with no WebView2 or WinRing0. Device identification packs are [MIT licensed](protocols/LICENSE).
 
 English · [简体中文](README.zh-CN.md) · [Quick start for contributors](CONTRIBUTING.md) · [Safety](SECURITY.md) · [Changes](CHANGELOG.md) · [Source](https://github.com/xuzhixingstudio-dot/Axis)

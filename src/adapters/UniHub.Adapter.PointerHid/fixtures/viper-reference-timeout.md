@@ -1,6 +1,6 @@
 # Reference · Viper V4 Pro 单轮只读复测
 
-2026-12-20 19:50:58 EST，唯一匹配的控制集合为 1532:00E6 MI_03，Windows 报告页/用法为 000C/0001，输入、输出、Feature 长度为 0/0/91。MI_04 为 FF13/0001，长度为 62/62/62，只核对描述符。未发现 00E5。
+唯一匹配的控制集合为 1532:00E6 MI_03，Windows 报告页/用法为 000C/0001，输入、输出、Feature 长度为 0/0/91。MI_04 为 FF13/0001，长度为 62/62/62，只核对描述符。未发现 00E5。
 
 用仓库的 WindowsHid 枚举和内存中的只读探针查询。每项只发一次固定 GET，事务号 1F，等待 60 ms 后读取，未触发 Busy 补读。原始收发字节见 [JSON](viper-reference-timeout.json)。Windows 的 HidD_SetFeature 在此只承载 GET 请求。无设置写入，无序列号查询。
 
