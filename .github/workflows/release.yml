@@ -65,6 +65,8 @@ jobs:
       - name: Release build
         run: dotnet build UniHub.sln -c Release -p:ShouldUnsetParentConfigurationAndPlatform=false
       - name: All tests as a standard user
+        env:
+          AXIS_TEST_ROOT: ${{ runner.temp }}\axis-stduser
         run: ./scripts/ci-standard-user.ps1
 
       - name: Package verified portable files and optional bilingual installer
