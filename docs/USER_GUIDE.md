@@ -2,46 +2,64 @@
 
 English · [简体中文](USER_GUIDE.zh-CN.md) · [Home](../README.md) · [Supported devices](SUPPORTED_DEVICES.md)
 
-**New to Axis? Try the sandbox first.** Select the mouse, click 800 instead of 1,600 and watch the big number change. Your real mouse stays exactly as it was. To find out what Axis can see on your own PC, open it in read-only mode next.
+<a id="start"></a>
+## Get started in 60 seconds
+
+1. **Download.** On Windows 11 x64, open **Assets** on the [official releases page](https://github.com/xuzhixingstudio-dot/Axis/releases) and choose `Axis-Setup-*.exe`. If the files are missing, wait for the release. To verify your download first, see [file checks](#verify).
+2. **Install.** Check the source, double-click the installer and approve the Windows permission prompt. Leave the defaults in place. Brightness, volume and the demo work without the optional service. [Check which Windows warning you see](#windows) before proceeding.
+3. **Try a control.** Select **Open Axis to control my PC** on the last setup screen, or open **Axis** from Start. Move a brightness or volume slider a little on the dashboard. This reads real devices and changes supported settings. If a slider is grey, see [Displays](#display) or [Audio](#audio).
+
+### Try a 10-second demo without accessing your devices
+
+Leave the launch box clear on the last setup screen. Choose **Axis (Demo Mode)** in Start, or **执一（体验模式）** if you installed in Chinese. Open **Tools** and check that **Mock Desk** has a check mark. Select the mouse and pick another DPI stage. Watch the number change. Mock Desk uses simulated devices and saves its own local UI preferences.
+
+### Switch modes while Axis is open
+
+Open **Tools** at the top right. The check mark shows the current mode. Clicking another shortcut while Axis is running may just bring the existing window forward. Use the menu to switch.
+
+| Choose | What happens |
+| --- | --- |
+| **This PC** | Read real devices and change supported settings. This is the default for the regular shortcut. |
+| **Read-Only** | Read real devices, reload identification packs and export reports without writing to hardware. |
+| **Mock Desk** | Practice with simulated devices. No matching hardware, driver or service is required. |
+
+When leaving a live mode, wait for Axis to return control. If a safety check fails, follow the prompt and retry. To avoid reading your hardware from the very start, launch the demo shortcut first.
+
+**Using high scaling at 1080p?** The window adapts to the available desktop space. When space is tight, panels stack vertically. Scroll down to find quick controls. The screenshots show a wide window.
+
+**Portable version.** Download `Axis-*-win-x64-portable.zip`, right-click it, choose **Extract All** and double-click `UniHub.Host.exe` in the extracted folder. This opens live control. The ZIP creates no Start shortcuts. To start directly in Mock Desk, see [launch commands](#verify).
+
+<a id="windows"></a>
+### Which Windows prompt do you see?
+
+- **Permission to install.** Windows asks for installation privileges when you double-click Setup. The finish screen tries to launch Axis with your original user privileges. If you chose **Run as administrator** or launched Setup from an elevated terminal, it may be unable to return to standard privileges. If Axis reports elevated or unknown privileges, reopen it from Start as a standard user.
+- **[Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)** may say “Windows protected your PC.” This preview is unsigned. Consider **More info → Run anyway** only if the warning is solely about an unrecognized app, you trust the source, [the checksum matches](#verify) and Windows offers that option. Stop if a threat is detected, the option is missing or the source is uncertain.
+- **[Smart App Control](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)** can block the app outright. There is no individual app exception. Keep protection on and wait for a trusted signed build. A matching checksum cannot lift the block.
+
+<a id="verify"></a>
+<details>
+<summary>Advanced file checks and launch commands (optional)</summary>
+
+**Check the download.** Save `SHA256SUMS.txt` from the same release beside your installer or ZIP. Type `powershell` in the download folder’s address bar and press Enter. Pick the matching line below and use the exact name of your file.
+
+```powershell
+(Get-FileHash -Algorithm SHA256 -LiteralPath '.\Axis-Setup-0.1.0.exe').Hash
+(Get-FileHash -Algorithm SHA256 -LiteralPath '.\Axis-0.1.0-win-x64-portable.zip').Hash
+```
+
+Open the list in Notepad. Find the same filename and compare **all 64 hexadecimal characters**, ignoring letter case. Stop if the entry is missing or the values differ. A match confirms the file agrees with the list. It cannot prove the file is safe. [Microsoft’s file verification guide](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash)
+
+**Choose a startup mode.** Exit any running copy of Axis first. Open a standard PowerShell window in `%ProgramFiles%\UniHub` or the extracted portable folder and run one command.
+
+| Mode | Command |
+| --- | --- |
+| This PC | `.\UniHub.Host.exe --mode=live-control` |
+| Read-Only | `.\UniHub.Host.exe --mode=live-readonly` |
+| Mock Desk | `.\UniHub.Host.exe --mode=mock` |
+
+</details>
 
 [Get started](#start) · [Dashboard](#desk) · [Displays](#display) · [Audio](#audio) · [Cooling](#cooling) · [Lighting](#lights) · [Shortcuts and firmware](#firmware) · [Add a driver](#drivers) · [FAQ](#faq)
-
-<a id="start"></a>
-## Get started in 3 minutes
-
-### 1. Pick a download and get the checksum file
-
-Follow **Source** on the [project home page](../README.md), then open **Releases → 0.1.0 preview → Assets**. These files are for Windows 11 x64. If the files below aren't listed yet, wait for the release. Avoid copies from third-party download sites.
-
-| What you want | File to download | After verification |
-| --- | --- | --- |
-| A Start menu shortcut for everyday use (recommended) | `Axis-Setup-0.1.0.exe` | Follow the installer, then search for **Axis** in Start. |
-| A quick try without installing | `Axis-0.1.0-win-x64-portable.zip` | Right-click the ZIP, choose **Extract All** and open the extracted folder. |
-
-Download `SHA256SUMS.txt` from **the same release** into the same folder. Verify the file before running the installer or extracting the ZIP.
-
-### 2. Check the file before opening it
-
-1. Click the address bar in the folder where you saved the download, type `powershell` and press Enter. Paste this line and press Enter. For the ZIP, replace the filename inside the quotes with the ZIP filename above.
-
-   ```powershell
-   (Get-FileHash -Algorithm SHA256 -LiteralPath '.\Axis-Setup-0.1.0.exe').Hash
-   ```
-
-2. Open `SHA256SUMS.txt` in Notepad. Find the line with **your exact filename**. All 64 characters of the result must match the value on that line. Uppercase and lowercase letters are equivalent. Stop if the line is missing, the values differ or you're unsure where the file came from. [Microsoft’s file verification guide](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash)
-3. This preview lacks a commercial code signature. You may see a blue [Windows SmartScreen warning](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app). A matching checksum only tells you the file matches the list. **Only if you trust the source, the checksum matches and the warning is solely about an unrecognized app**, select **More info → Run anyway**. If Windows detects a threat or blocks the option, stop. Leave protection on.
-
-### 3. Choose how to open Axis
-
-The installed app lives in `%ProgramFiles%\UniHub`. For the portable version, open the extracted folder containing `UniHub.Host.exe`. To use either command below, type `powershell` in that folder's address bar and press Enter. Paste the command and press Enter again. Use a normal, non-administrator window.
-
-| Goal | How to start | What happens |
-| --- | --- | --- |
-| Control real devices | Double-click the **Axis** shortcut or `UniHub.Host.exe` | Axis reads your hardware and lets you change supported settings. |
-| Run a read-only checkup | `.\UniHub.Host.exe --mode=live-readonly` | Inspect real devices and export a report without writing to hardware. |
-| Try the sandbox in 10 seconds | `.\UniHub.Host.exe --mode=mock` | Explore simulated devices. No matching hardware, driver or service required. |
-
-To switch modes, right-click the Axis icon in the taskbar notification area, exit the app and reopen it using the table above.
 
 <a id="desk"></a>
 ## Find your way around the dashboard
@@ -104,7 +122,7 @@ From the dashboard choose **GPU → Fine-tune → Cooling & power** or **Board �
 - **Hand control back in one click.** Select **Auto for all** on the current device. Check that the fans show automatic control again. If you adjusted both the GPU and the board, do this on each.
 - **The pump has a minimum speed setting.** Taking control needs separate confirmation. The minimum is 40%, and zero is blocked. If sensor updates stop for 3 seconds, or on normal exit or sleep, Axis tries to return control to the hardware. Don't rely on force-quitting or pulling power to restore it.
 
-**Do I need PawnIO?** Skip it for a mouse, headset, monitor or the sandbox. For supported motherboard sensors, board fan and pump control, or DDR5 lighting that requires it, download the Microsoft-signed driver separately from the [PawnIO website](https://pawnio.eu/). Choose the **Official** edition. Avoid the unsigned **Unrestricted** edition. Check the publisher. In Axis setup, select **Install or restart the Axis service**, then check the driver and service under **Tools → Safety & diagnostics**. Keep Windows security protections on.
+**Do I need PawnIO?** Skip it for a mouse, headset, monitor or Mock Desk. For extra readings, open **Tools → Board and CPU sensors** in an installed copy and check which readings you might gain. If prompted, download and verify the [PawnIO](https://pawnio.eu/) installer. Open the wizard, check the publisher and choose **Official**. Avoid **Unrestricted**. Once the driver is ready, select **Enable service** and refresh to check actual readings. Portable copies cannot elevate to install components. Keep Windows security protections on.
 
 <a id="lights"></a>
 ## 4. Turn off one light or darken the whole desk
@@ -146,8 +164,8 @@ Check the [supported devices](SUPPORTED_DEVICES.md) first. If a similar mouse wo
 
 This works with existing families such as Logitech HID++ 2.0, QMK/VIA, DDC/CI, LampArray, NVML and some Nuvoton/ITE sensors. For OpenRGB lighting, check the existing adapter first. The pack format does not accept `OpenRGB` as a `protocolFamily` value.
 
-1. **Find the device identifiers.** Start in read-only mode. Go to **Tools → Safety & diagnostics → Protocol packs & detection** and select **Export redacted report**. Open the report in `%LocalAppData%\UniHub\reports\`. Find `vid`, `pid`, `usagePage` and `reportLength` in the same entry for your mouse.
-2. **Create a file in Notepad.** Copy the example and follow the [pack specification](OPEN_SOURCE_PACK_SPEC.md) to replace the model and matching fields with your own values. The product ID `BEEF` is fictional. Use this example only for a mouse confirmed to support HID++ 2.0 long reports and battery readings. Save as `%LocalAppData%\UniHub\packs\example-pointer.json`. Choose **All files** and UTF-8 to avoid an extra `.txt` extension.
+1. **Find the device identifiers.** On the live dashboard, choose **Request device support** and select the unrecognized mouse. Find `vid`, `pid`, `usagePage` and `reportLength` in the same preview entry. You can do this without submitting the report.
+2. **Create a file in Notepad.** Copy the example and follow the [pack specification](OPEN_SOURCE_PACK_SPEC.md) to replace the model and matching fields with your own values. The product ID `BEEF` is fictional. Use this example only for a mouse confirmed to support HID++ 2.0 long reports and battery readings. Save as `example-pointer.json`. Choose **All files** and UTF-8. Keep the file within 128 KB.
 
 ```json
 {
@@ -171,9 +189,9 @@ This works with existing families such as Logitech HID++ 2.0, QMK/VIA, DDC/CI, L
 }
 ```
 
-3. **Return to the same page and select Reload packs.** Check the match immediately, without restarting. If nothing matches, check the diagnostics and compare all four fields. This pack only identifies the model and maps a read-only capability. It cannot run arbitrary code, add a read command or grant write access.
+3. **Choose Tools → Safety & diagnostics → Import recognition pack…** Select the file, review the model and match conditions, then select **Import**. Axis reloads the packs. If nothing matches, check all four fields. Imported packs grant no write or control permissions.
 
-For a custom image, follow the [naming guide](../assets/devices/README.md) and put a transparent PNG in `%LocalAppData%\UniHub\assets\devices\`. To share your pack, add the tested JSON to `protocols/packs/` in the repository and follow the [contribution guide](../CONTRIBUTING.md) to open a PR with redacted evidence and test coverage.
+Use **Choose image…** on the dashboard to change a device photo. To share your pack, add the tested JSON to `protocols/packs/` in the repository and follow the [contribution guide](../CONTRIBUTING.md) to open a PR with redacted evidence and test coverage.
 
 ### Option 2: Build a C# driver for a new brand or protocol with read and write support
 
@@ -212,9 +230,9 @@ After offline tests pass, follow the [contribution guide](../CONTRIBUTING.md) to
 
 ### How do I use my own mouse or keyboard photo?
 
-1. Paste `%LocalAppData%\UniHub\assets\devices\` into File Explorer's address bar. Create any missing folders.
-2. Use your own or a licensed transparent PNG (RGBA), up to 4096 pixels on each side and 8 MiB per file. For example, a Studio Mouse 2 with the finish black would use `studio-mouse-2-black.png`.
-3. Return to the dashboard and wait for the next refresh. If Axis has no recognized finish for the device, it keeps the vector illustration. See the [image naming guide](../assets/devices/README.md) for details. Keep the photo local and hide serial numbers, names and private background details before sharing screenshots.
+1. Select the device on the live dashboard and click **Choose image…**.
+2. Pick your own or a licensed PNG or JPG up to 24 MiB and 32 megapixels. The image stays on this PC. Hide serial numbers, names and private background details before sharing screenshots.
+3. **Restore default** moves your custom image to the Recycle Bin. **Undo** is available during this session. For manual setup see the [image naming guide](../assets/devices/README.md).
 
 ### Why does it say the mouse is asleep or the headset needs power?
 
@@ -222,10 +240,10 @@ Windows can see the receiver before the wireless device connects. Move the mouse
 
 ### Will upgrading or uninstalling erase my settings and pictures?
 
-The installer keeps your settings, custom device packs and pictures in `%LocalAppData%\UniHub`. Upgrade in the original installation folder. Keep the service option checked if you still need cooling control. Unchecking it removes the service.
+The installer keeps your settings, custom device packs and pictures in `%LocalAppData%\UniHub`. Setup stops the service and closes Axis before replacing files. A fresh install leaves the service off by default. An upgrade keeps it, restarting it only if it was running. Only selecting **Remove the existing Axis service** or uninstalling Axis removes it.
 
-### Axis recognizes my model but a feature is missing. How can I request support?
+### How do I request support for an unrecognized device or a missing feature?
 
-1. Start in read-only mode using the command above. Go to **Tools → Safety & diagnostics → Protocol packs & detection** and click **Export redacted report**.
-2. Open the report in `%LocalAppData%\UniHub\reports` and copy only the entry for the device in question. **Review it yourself before posting.** Remove personal paths, serial numbers, account names, IP or MAC addresses, raw display identification data (EDID) and other private details.
-3. Follow **Source** on the [home page](../README.md), then **Issues → New issue → Device fingerprint**. Paste the single reviewed entry, public model name, connection type, what happened and what you'd like to do. Leave out the full report and photos.
+1. On the live dashboard, choose **Request device support** and select only the unrecognized devices you want to report. You can also open it from **Tools → Safety & diagnostics → Protocol packs & detection**.
+2. Check **Report preview** for serial numbers, paths, addresses and personal details. Choose **Copy text** or **Save to file…**. Axis builds the report locally.
+3. Select **Open GitHub form**, paste the reviewed text into the blank form, add the public model, connection type and desired feature, then submit it yourself. Axis never uploads the report. For an already recognized device, follow **Source** on the [home page](../README.md) and describe the missing feature in Issues.

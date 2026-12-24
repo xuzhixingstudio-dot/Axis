@@ -1,0 +1,8 @@
+[
+  { "Model": "AMD Radeon RX", "Temperature": 643, "FanRpm": 1450, "Power": 725 },
+  { "Model": "Intel Arc", "Temperature": 517, "FanRpm": 980, "Power": 392 },
+  { "Model": "AMD integrated", "Temperature": 398 },
+  { "Model": "Intel integrated", "Power": 124 },
+  { "Model": "Unsupported", "Temperature": 0, "FanRpm": 0, "Power": 0 },
+  { "Model": "Missing" }
+]

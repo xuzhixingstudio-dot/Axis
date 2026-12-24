@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 namespace UniHub.Adapter.Telemetry.Tests;
 
@@ -8,6 +9,66 @@ namespace UniHub.Adapter.Telemetry.Tests;
 public sealed class InstallerTests : IDisposable
 {
     private readonly DirectoryInfo payload = Directory.CreateTempSubdirectory("UniHub package ");
+
+    private static string Recipe([CallerFilePath] string source = "") =>
+        File.ReadAllText(Path.GetFullPath("../../installer/UniHub.iss", Path.GetDirectoryName(source)!))
+            .ReplaceLineEndings("\n");
+
+    [Fact]
+    public void StartMenuOffersLocalizedDemoWithoutChangingNormalLaunch()
+    {
+        var recipe = Recipe();
+        Assert.Contains("english.Demo=Axis (Demo Mode)\n", recipe);
+        Assert.Contains("chinesesimp.Demo=执一（体验模式）\n", recipe);
+        var icons = recipe.Split("[Icons]")[1].Split("[Run]")[0];
+        Assert.Contains(@"Name: ""{commonprograms}\Axis""; Filename: ""{app}\UniHub.Host.exe""; WorkingDir: ""{app}""" + "\n", icons);
+        Assert.Contains(@"Name: ""{commonprograms}\{cm:Demo}""; Filename: ""{app}\UniHub.Host.exe""; Parameters: ""--mode=mock""; WorkingDir: ""{app}""" + "\n", icons);
+        var run = recipe.Split("[Run]")[1].Split("[UninstallDelete]")[0];
+        Assert.Contains("""Filename: "{app}\UniHub.Host.exe"; WorkingDir: "{app}"; Description: "{cm:Launch}"; Flags: postinstall nowait skipifsilent runasoriginaluser unchecked""", run);
+    }
+
+    [Fact]
+    public void FreshInstallRequiresExplicitServiceOptIn()
+    {
+        var recipe = Recipe();
+        Assert.Contains("""Name: "service"; Description: "{cm:Service}"; Flags: unchecked checkedonce; Check: not DaemonInstalled""", recipe);
+        var install = recipe.Split("procedure CurStepChanged")[1].Split("function InitializeUninstall")[0];
+        Assert.Contains("if not DaemonInstalled and not WizardIsTaskSelected('service') then exit;", install);
+        Assert.Contains("if DaemonWasRunning or WizardIsTaskSelected('service') then Args := '-StartAfterInstall';", install);
+    }
+
+    [Fact]
+    public void UpgradeKeepsServiceUnlessRemovalWasExplicitlySelected()
+    {
+        var recipe = Recipe();
+        Assert.Contains(@"RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\UniHubDaemon')", recipe);
+        Assert.Contains("""Name: "removeservice"; Description: "{cm:RemoveService}"; Flags: unchecked dontinheritcheck; Check: CanRemoveDaemon""", recipe);
+        Assert.Contains("Result := DaemonInstalled and not WizardSilent;", recipe);
+        var prepare = recipe.Split("function PrepareToInstall")[1].Split("procedure RemoveDaemon")[0];
+        Assert.Contains("if not RememberDaemonState then", prepare.Split("'-PrepareUpgrade'")[0]);
+        Assert.Contains(@"RunScript(ExpandConstant('{tmp}\install-daemon.ps1'), '-PrepareUpgrade')", prepare);
+        Assert.Contains("Get-Service -Name UniHubDaemon -ErrorAction Stop", recipe);
+        Assert.Contains("DaemonWasRunning := Result and (ExitCode = 10);", recipe);
+        var install = recipe.Split("procedure CurStepChanged")[1].Split("function InitializeUninstall")[0];
+        Assert.Contains("if CanRemoveDaemon and WizardIsTaskSelected('removeservice') then\n  begin\n    RemoveDaemon;\n    exit;", install);
+        Assert.Equal(1, Regex.Count(install, @"\bRemoveDaemon\b", RegexOptions.IgnoreCase));
+        Assert.Contains("Args := '';", install);
+        Assert.Contains(@"RunScript(ExpandConstant('{app}\install-daemon.ps1'), Args)", install);
+    }
+
+    [Fact]
+    public void UninstallStopsAndRemovesServiceButRetainsUserData()
+    {
+        var recipe = Recipe();
+        Assert.Contains(@"%LocalAppData%\UniHub", recipe);
+        Assert.DoesNotContain("{localappdata}", recipe, StringComparison.OrdinalIgnoreCase);
+        var deletes = recipe.Split("[UninstallDelete]")[1].Split("[Code]")[0].Trim();
+        Assert.Equal(@"Type: files; Name: ""{commonstartup}\Axis SessionAgent.lnk""", deletes);
+        var uninstall = recipe.Split("procedure CurUninstallStepChanged")[1];
+        Assert.Contains("if CurUninstallStep = usUninstall then", uninstall);
+        Assert.Contains(@"RunScript(ExpandConstant('{app}\install-daemon.ps1'), '-PrepareUpgrade')", uninstall);
+        Assert.Contains("RemoveDaemon;", uninstall.Split("'-PrepareUpgrade'")[1]);
+    }
 
     public InstallerTests()
     {
@@ -228,7 +289,42 @@ public sealed class InstallerTests : IDisposable
         Assert.Contains("Missing or empty installer dependency", output);
     }
 
-    private async Task<(int, string)> ValidateAsync([CallerFilePath] string source = "")
+    [Theory]
+    [InlineData(null)]
+    [InlineData("UniHub.SetupHelper.dll")]
+    [InlineData("UniHub.SetupHelper.runtimeconfig.json")]
+    [InlineData("install-daemon.ps1")]
+    [InlineData("UniHub.SetupHelper.sha256")]
+    public async Task OnlyInstallerAcceptsCompleteSetupPayload(string? tamper)
+    {
+        static string Scripts([CallerFilePath] string source = "") => Path.GetFullPath("../../scripts", Path.GetDirectoryName(source)!);
+        var lines = new List<string>();
+        foreach (var name in new[] { "UniHub.SetupHelper.exe", "UniHub.SetupHelper.dll", "UniHub.SetupHelper.runtimeconfig.json",
+                     "UniHub.SetupHelper.deps.json", "install-daemon.ps1", "uninstall-daemon.ps1" })
+        {
+            var path = Path.Combine(payload.FullName, name);
+            if (name.EndsWith(".ps1", StringComparison.Ordinal)) File.Copy(Path.Combine(Scripts(), name), path);
+            else File.WriteAllText(path, "fixture");
+            lines.Add($"{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)))}  {name}");
+        }
+        File.WriteAllLines(Path.Combine(payload.FullName, "UniHub.SetupHelper.sha256"), lines);
+        if (tamper == null)
+        {
+            var portable = await ValidateAsync();
+            Assert.NotEqual(0, portable.Item1);
+            Assert.Contains("Unexpected setup artifact", portable.Item2);
+        }
+        else File.AppendAllText(Path.Combine(payload.FullName, tamper), "changed");
+        var (code, output) = await ValidateAsync(installer: true);
+        if (tamper == null) Assert.True(code == 0, output);
+        else
+        {
+            Assert.NotEqual(0, code);
+            Assert.Contains(tamper == "UniHub.SetupHelper.sha256" ? "Invalid setup manifest" : "Changed setup dependency", output);
+        }
+    }
+
+    private async Task<(int, string)> ValidateAsync(bool installer = false, [CallerFilePath] string source = "")
     {
         string script = Path.GetFullPath("../../scripts/build-installer.ps1", Path.GetDirectoryName(source)!);
         var info = new ProcessStartInfo(OperatingSystem.IsWindows() ? "powershell.exe" : "pwsh")
@@ -237,6 +333,7 @@ public sealed class InstallerTests : IDisposable
             ArgumentList = { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned",
                 "-File", script, "-ValidateOnly", payload.FullName }
         };
+        if (installer) info.ArgumentList.Add("-InstallerPayload");
         // Let Windows PowerShell resolve its own inbox modules even when dotnet ran inside pwsh.
         info.Environment.Remove("PSModulePath");
         using var process = Process.Start(info)!;

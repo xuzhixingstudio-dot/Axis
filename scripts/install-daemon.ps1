@@ -1,6 +1,7 @@
 #Requires -RunAsAdministrator
 [CmdletBinding(SupportsShouldProcess)]
-param([string]$SourceDir, [switch]$PrepareUpgrade, [switch]$StartAfterInstall)
+param([string]$SourceDir, [switch]$PrepareUpgrade, [switch]$StartAfterInstall,
+    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$VerifySetup)
 $ErrorActionPreference = 'Stop'
 
 # Deploy the reviewed x64 release as administrator first. Never point LocalSystem at a worktree.
@@ -12,7 +13,7 @@ $trusted = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-18310380
 $mutation = [int][Security.AccessControl.FileSystemRights]'Write, Delete, DeleteSubdirectoriesAndFiles, ChangePermissions, TakeOwnership' -bor 0x50000000
 function Assert-ProtectedDeployment([System.IO.FileSystemInfo]$Item) {
     if ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Reparse point: $Item" }
-    if ($Item.Name -match '^(WinRing0|InpOutx64|MsIo|NTIOLib|RAMSPDToolkit|HAWK)|WebView2') { throw "Forbidden driver artifact: $Item" }
+    if ($Item.Name -match '^(InpOutx64|RAMSPDToolkit|HAWK)|WinRing0|MsIo|NTIOLib|WebView2|\.pdb$') { throw "Forbidden driver artifact: $Item" }
     $acl = Get-Acl -LiteralPath $Item.FullName
     if ($trusted -notcontains $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value) {
         throw "Untrusted owner: $Item"
@@ -101,12 +102,30 @@ if ((Get-FileHash -LiteralPath (Join-Path $root 'LibreHardwareMonitorLib.dll')).
 if ((Get-FileHash -LiteralPath (Join-Path $root 'SmbusPIIX4.bin')).Hash -ne
     '91F9B4B1C39E3D399CE48477A89D8F6BD3E58A2241064A4DAEC3A1513DFF56E5') { throw 'Unexpected SmbusPIIX4 module' }
 
+# The administrator's manual portable deployment has no setup actions.
+if ($VerifySetup -or (Test-Path -LiteralPath (Join-Path $root 'install-daemon.ps1')) -or
+    (Get-ChildItem -LiteralPath $root -Force -Filter 'UniHub.SetupHelper*')) {
+    $manifest = Join-Path $root 'UniHub.SetupHelper.sha256'
+    if ($VerifySetup -and (Get-FileHash -LiteralPath $manifest).Hash -ne $VerifySetup) { throw 'Invalid setup manifest digest' }
+    $files = 'UniHub.SetupHelper.exe','UniHub.SetupHelper.dll','UniHub.SetupHelper.runtimeconfig.json',
+        'UniHub.SetupHelper.deps.json','install-daemon.ps1','uninstall-daemon.ps1'
+    $lines = @(Get-Content -LiteralPath $manifest -Encoding Ascii)
+    if ($lines.Count -ne $files.Count) { throw 'Invalid setup manifest' }
+    foreach ($name in $files) {
+        $file = Join-Path $root $name
+        if (!(Get-Item -LiteralPath $file).Length -or "$((Get-FileHash -LiteralPath $file).Hash)  $name" -cnotin $lines) {
+            throw "Changed setup dependency: $name"
+        }
+    }
+}
+if ($VerifySetup) { return }
+
 # A staged upgrade may retain the original, stopped service registration.
 $existing = Get-CimInstance Win32_Service -Filter "Name='UniHubDaemon'"
 if ($existing) {
-    if ($existing.State -ne 'Stopped' -or $existing.StartMode -ne 'Auto' -or
+    if ($existing.State -notin 'Stopped','Running','Start Pending' -or $existing.StartMode -ne 'Auto' -or
         $existing.StartName -ne 'LocalSystem' -or $existing.PathName -ne ('"{0}"' -f $exe)) {
-        throw 'Existing service does not match the stopped, protected Axis deployment.'
+        throw 'Existing service does not match the protected Axis deployment.'
     }
     Write-Output 'Validated existing registration.'
 } elseif ($PSCmdlet.ShouldProcess($exe, 'Register Axis service (LocalSystem, automatic start)')) {
@@ -120,7 +139,9 @@ if ($existing) {
 }
 if ($StartAfterInstall -and $PSCmdlet.ShouldProcess($exe, 'Start Axis service')) {
     try {
-        Start-Service UniHubDaemon -ErrorAction Stop
+        if ((Get-Service UniHubDaemon -ErrorAction Stop).Status -eq 'Stopped') {
+            Start-Service UniHubDaemon -ErrorAction Stop
+        }
         (Get-Service UniHubDaemon).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
     } catch {
         if (!$existing) { & (Join-Path $PSScriptRoot 'uninstall-daemon.ps1') }

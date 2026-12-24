@@ -18,6 +18,7 @@ public sealed record Sample(
     bool? PawnIoRunning = null, Drive[]? Drives = null, Link? Pcie = null,
     Sensor[]? Sensors = null, string? Error = null)
 {
+    internal CpuProfile? CpuProfile { get; init; }
     public string Status => Error ?? (!Elevated ? "ElevationRequired" :
         PawnIoRunning != true ? "PawnIOUnavailable" :
         Codec.Complete(this) ? "Healthy" : "SensorsUnsupported");
@@ -42,7 +43,7 @@ public static class Codec
         var metrics = SensorMetrics(sample);
         List<string> missing = [];
         if (sample.Error == "PawnIoReadUnavailable")
-            missing.AddRange(new[] { "tctl", "package" }.Except(metrics.Keys));
+            missing.AddRange((sample.CpuProfile?.Keys ?? ["tctl", "package"]).Except(metrics.Keys));
         if (sample.Error == "Nct6687ReadUnavailable" ||
             Nct6687PawnIoReader.Matches(sample.Manufacturer, sample.Board) && sample.Elevated &&
             sample.PawnIoRunning == true && !metrics.ContainsKey("board.chip"))
@@ -120,6 +121,12 @@ public static class Codec
             {
                 ("TEMPERATURE", "CORE (TCTL/TDIE)" or "CORE (TCTL)" or "CPU (TCTL/TDIE)" or "TCTL" or "CPU TCTL") =>
                     new("tctl", "CPU Tctl", value, "°C", 1),
+                ("TEMPERATURE", "CORE (TDIE)") when sensor.Hardware == "amdcpu" && value > 0 =>
+                    new("board.cpu.tdie", "CPU Tdie（已扣除控制偏移）", value, "°C", 1),
+                ("TEMPERATURE", "PACKAGE DTS") when sensor.Hardware == "intelcpu" && value > 0 =>
+                    new("board.cpu.package", "CPU 封装温度（DTS）", value, "°C", 0),
+                ("TEMPERATURE", "SAMPLED CORE DTS") when sensor.Hardware == "intelcpu" && value > 0 =>
+                    new("board.cpu.core", "CPU 当前采样核心温度（DTS）", value, "°C", 0),
                 ("TEMPERATURE", "CCD1 (TDIE)") when sensor.Hardware == "amdcpu" && value is > 0 and < 125 =>
                     new("ccd.1", "CPU CCD1 温度", value, "°C", 1),
                 ("TEMPERATURE", "CCD2 (TDIE)") when sensor.Hardware == "amdcpu" && value is > 0 and < 125 =>

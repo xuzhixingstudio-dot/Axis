@@ -253,18 +253,18 @@ public sealed class LocalizationTests
     }
 
     [Fact]
-    public async Task SetupIsLiveOnlyAndTracksSensorAvailability()
+    public async Task MissingSensorsAndUnavailableServicesNeverTriggerSetup()
     {
         using var client = new MockHubClient();
         var mock = (await client.PullAsync());
         Assert.False(UiPolicy.NeedsSetup(mock, false));
         var live = mock with { Live = new([]) { Unified = true } };
-        Assert.True(UiPolicy.NeedsSetup(live, false));
+        Assert.False(UiPolicy.NeedsSetup(live, false));
         Assert.False(UiPolicy.NeedsSetup(live, true));
         live = live with { Live = live.Live! with { DaemonConnected = true } };
         Assert.False(UiPolicy.NeedsSetup(live, false));
-        Assert.True(UiPolicy.NeedsSetup(live with { Live = live.Live! with { Unavailable = ["PawnIoNotRunning"] } }, false));
-        Assert.True(UiPolicy.NeedsSetup(live with { Devices = live.Devices.Clear() }, false));
+        Assert.False(UiPolicy.NeedsSetup(live with { Live = live.Live! with { Unavailable = ["PawnIoNotRunning"] } }, false));
+        Assert.False(UiPolicy.NeedsSetup(live with { Devices = live.Devices.Clear() }, false));
     }
 
     [Fact]
@@ -292,5 +292,81 @@ public sealed class LocalizationTests
         Assert.Equal(devices.Count(d => d.Category != DeviceCategory.Session), preview.Exact + preview.Family + preview.Unknown);
         Assert.Equal(preview.Exact + preview.Family, preview.Packs.Sum(p => p.Matches));
         Assert.Equal(0, UiPolicy.Simulate([]).Packs.Sum(p => p.Matches));
+    }
+
+    [Theory]
+    [InlineData("回读待复验", "暂时无法确认，请重新读取", "Couldn't verify yet — tap Re-read")]
+    [InlineData("未连 Daemon", "暂时无法连接后台服务", "Can't reach background service")]
+    [InlineData("释放句柄", "交还给原厂软件", "Hand back to vendor app")]
+    [InlineData("DDC/CI 读取失败", "显示器未开启外部调光（请在显示器菜单打开 DDC/CI）", "External brightness is off (enable DDC/CI in monitor menu)")]
+    [InlineData("Pull-First", "先读取设备当前设置", "Read current settings first")]
+    [InlineData("Medium IL", "普通用户权限", "Standard user access")]
+    [InlineData("Session 0", "后台服务", "Background service")]
+    [InlineData("WHCP", "微软认证", "Microsoft certified")]
+    [InlineData("VCP", "显示器设置", "Monitor setting")]
+    public void KnownReportsUseExactActionableCopyInBothLanguages(string raw, string zh, string en)
+    {
+        var previous = Loc.Current;
+        try
+        {
+            Loc.Select(new(Language.Zh));
+            Assert.Equal(zh, Loc.Reported(raw));
+            Loc.Select(new(Language.En));
+            Assert.Equal(en, Loc.Reported(raw));
+            Assert.Equal("Personal " + raw, Loc.Reported("Personal " + raw));
+        }
+        finally { Loc.Select(new(previous)); }
+    }
+
+    [Fact]
+    public void OnlySpecificLightingConflictNamesTheOwner()
+    {
+        Conflict[] conflicts = [new("LEDKeeper2.exe", "msi", ""), new("other.exe", "other", "")];
+        var previous = Loc.Current;
+        try
+        {
+            Loc.Select(new(Language.Zh));
+            Assert.Equal("检测到 MSI Center 正在占用灯光，关闭后即可接管", Loc.ConflictMessage("ledkeeper2.EXE", conflicts));
+            Assert.Equal("检测到 MSI Center 正在占用灯光，关闭后即可接管", Loc.ConflictMessage("MSI_CENTER_SERVICE.exe, LEDKeeper2.exe", conflicts));
+            Loc.Select(new(Language.En));
+            Assert.Equal("MSI Center is using the lights. Close it to take control.", Loc.ConflictMessage("LEDKeeper2.exe", conflicts));
+            Assert.Contains("other.exe", Loc.ConflictMessage("other.exe", conflicts));
+            Assert.DoesNotContain("MSI Center", Loc.ConflictMessage("other.exe", conflicts));
+        }
+        finally { Loc.Select(new(previous)); }
+    }
+
+    [Fact]
+    public void OrdinaryViewDoesNotExposeServiceOrProtocolTerms()
+    {
+        // Only public-facing status, action, help and empty-state text. Safety details have their own vocabulary.
+        Loc.Entry[] ordinary =
+        [
+            Loc.Discovered, Loc.ConnectedDevices, Loc.TrySimulation, Loc.ViewingOnly, Loc.ReadyToAdjust,
+            Loc.ReadySettings, Loc.ReadyReadings, Loc.WaitingForHardware, Loc.NoDeviceSettings, Loc.LightingOwnerDetected,
+            Loc.VerifyReadback, Loc.VerifySomeReadings, Loc.ReadbackUnavailable, Loc.ReadbackMismatch, Loc.ReadAgain,
+            Loc.DaemonDisconnected, Loc.ServiceDisconnected, Loc.ServiceOffline, Loc.DaemonDenied, Loc.DaemonLost,
+            Loc.DaemonProtocol, Loc.DaemonTimeout, Loc.DaemonStale, Loc.DaemonMissing, Loc.HardwareSessionRelease,
+            Loc.Release, Loc.ReleasingTheHandleStopsWritesSavedOnboard, Loc.ReacquireThisDevice, Loc.LiveReadOnlyMode,
+            Loc.LiveReadOnlyModeKeepsAllSettings, Loc.PawnIOReadingsUnavailable, Loc.PawnIONotReadySensorsLimited,
+            Loc.ReadOnlyScenesLocked, Loc.NoPlaybackDevices, Loc.NoPlaybackEndpointFound, Loc.SelectPlaybackDevice,
+            Loc.NoAdjustableDisplays, Loc.NoHeadset, Loc.NoScenes, Loc.TemperatureUnavailable, Loc.BrightnessUnavailable,
+            Loc.DataWriteOrReadbackFailedAffectedSettings, Loc.ReadbackUnconfirmedControlsPausedReadingAgainDoes
+        ];
+        foreach (var entry in ordinary)
+            Assert.DoesNotMatch(@"(?i)Pull-First|Medium IL|Session 0|WHCP|\bVCP\b|Daemon|PawnIO|LEDKeeper2|回读|复验|句柄|端点|readback|--mode", entry.Zh + entry.En);
+        Assert.Contains("PawnIO", Loc.SignedPawnIODriver.Zh);
+        Assert.Contains("VCP", Loc.SimulateAMismatchToLockTheCapability.En);
+        Assert.Contains("回读", Loc.ReadbackLab.Zh);
+    }
+
+    [Fact]
+    public void FirstScreenVisualsUsePaletteAndNoLiteralColors()
+    {
+        foreach (var name in new[] { "FirstScreenPolicy.cs", "UiPolicy.cs", "Desktop.cs", "Live.cs", "Loc.Human.cs" })
+        {
+            var source = File.ReadAllText(Path.Combine(Folder(), name));
+            Assert.DoesNotMatch("""(?i)"#?[0-9a-f]{6}([0-9a-f]{2})?"|0x[0-9a-f]{6,8}\b|Color\.FromArgb|new SolidColorBrush""", source);
+        }
     }
 }

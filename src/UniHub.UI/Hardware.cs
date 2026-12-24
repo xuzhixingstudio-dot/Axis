@@ -12,7 +12,7 @@ public sealed partial class MainWindow
         a.Devices.All(p => b.Devices.TryGetValue(p.Key, out var other) && SameDevice(p.Value, other));
 
     static bool SameLive(LiveStatus? a, LiveStatus? b) => a is null || b is null ? a is null && b is null :
-        a.DaemonConnected == b.DaemonConnected && a.ReadOnly == b.ReadOnly && a.DisplayRollbackFailed == b.DisplayRollbackFailed && a.RuleError == b.RuleError &&
+        a.ServiceState == b.ServiceState && a.DaemonConnected == b.DaemonConnected && a.ReadOnly == b.ReadOnly && a.DisplayRollbackFailed == b.DisplayRollbackFailed && a.RuleError == b.RuleError &&
         a.Protocols == b.Protocols && a.Unavailable.SequenceEqual(b.Unavailable) && a.Rules.SequenceEqual(b.Rules) && a.Diagnostics.SequenceEqual(b.Diagnostics);
 
     static bool SameDevice(Device? a, Device? b)

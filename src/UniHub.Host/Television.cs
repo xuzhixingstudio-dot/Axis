@@ -95,9 +95,18 @@ internal sealed class Television
         var control = new DisplayNetworkControl(status, pairing, driver?.Current?.Hdmi)
             { Volume = audio?.Volume, Muted = audio?.Muted,
                 Inputs = [.. inputs?.Select(i => new ScreenInput(i.Id, i.Label, i.AppId)) ?? []], Ip = config?.Endpoint.Host, Port = config?.Endpoint.Port ?? 3001, Mac = config?.Mac };
+        // Keep the setup form reachable via ConfigureScreen without advertising an online TV.
+        // Only an explicit private address enables the Pair command, guarded separately in Apply.
+        if (config == null)
+            return HardwareReads.Device("tv", "lg", DeviceCategory.Display, status, "网络电视 · 未配置",
+                new Slot(control, Access.Read)) with { FriendlyName = "添加网络电视", Connected = false };
         return HardwareReads.Device("tv", "lg", DeviceCategory.Display, status, "LG OLED TV · webOS",
             new Slot(control, pairing || wakeable ? Access.ReadWrite : driver?.Access ?? Access.Read, driver?.Health ?? Health.Healthy))
-            with { Connected = pairing || wakeable || driver?.Current != null };
+            with
+            {
+                FriendlyName = pairing ? "网络电视 · 待配对" : "LG webOS 电视",
+                Connected = pairing || wakeable || driver?.Current != null
+            };
     }
 
     private Outcome Apply(Patch patch)

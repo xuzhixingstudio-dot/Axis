@@ -20,19 +20,23 @@ internal static class HardwareInventory
         _ => null
     };
 
-    internal static IEnumerable<HardwareFingerprint> Scan()
+    internal static InventoryEntry[] Scan()
     {
-        foreach (var endpoint in Inventory.WindowsHid.Scan())
+        List<InventoryEntry> entries = [];
+        Inventory.WindowsHid.Scan(null, (endpoint, parent, product) =>
         {
-            yield return new(endpoint.Vid, endpoint.Pid, endpoint.Interface < 0 ? null : (byte)endpoint.Interface,
-                endpoint.Page, endpoint.Usage)
+            var fingerprint = new HardwareFingerprint(endpoint.Vid, endpoint.Pid,
+                endpoint.Interface < 0 ? null : (byte)endpoint.Interface, endpoint.Page, endpoint.Usage)
             {
                 InputLength = (ushort)endpoint.InputBytes,
                 OutputLength = (ushort)endpoint.OutputBytes,
                 FeatureLength = (ushort)endpoint.FeatureBytes
             };
-        }
+            entries.Add(new(fingerprint, parent, product));
+        });
         foreach (var pid in Adapter.PlatformSensors.Probe.GraphicsProducts())
-            yield return new(0x10DE, pid, Nvml: true);
+            entries.Add(new(new(0x10DE, pid, Nvml: true)));
+        // Collapse repeated enumeration of the same collection within a physical device.
+        return [.. entries.DistinctBy(e => (e.PhysicalGroupKey, e.Fingerprint, e.Product))];
     }
 }

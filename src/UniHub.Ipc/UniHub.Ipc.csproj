@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="UniHub.Ipc.Tests" />
+    <InternalsVisibleTo Include="UniHub.Adapter.Session.Tests" />
     <InternalsVisibleTo Include="UniHub.SessionAgent" />
     <ProjectReference Include="../UniHub.Shared/UniHub.Shared.csproj" />
     <ProjectReference Include="../UniHub.Transport/UniHub.Transport.csproj" />

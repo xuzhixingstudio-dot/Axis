@@ -11,7 +11,7 @@ internal static partial class DeviceAssetResolver
 
     internal static DeviceAsset? Find(Device device)
     {
-        foreach (var key in Candidates(device, device.Colorway))
+        foreach (var key in DisplayKeys(device))
         {
             try { if (Load(Root, key) is { } asset) return asset; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -38,15 +38,23 @@ internal static partial class DeviceAssetResolver
         try
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (file.Length is > 0 and <= MaxBytes)
+            bool custom = key.StartsWith("custom_", StringComparison.Ordinal) && !key.Contains('-');
+            if (file.Length > 0 && file.Length <= (custom ? DeviceImageRules.MaxOutput : MaxBytes))
             {
                 var bytes = new byte[file.Length];
                 file.ReadExactly(bytes);
                 if (Png(bytes) is { } size)
                 {
-                    var glass = Glass(root, key);
+                    if (custom && Math.Max(size.Width, size.Height) > DeviceImageRules.Edge) return null;
+                    bool framed = false;
+                    if (custom)
+                    {
+                        using var receipt = File.OpenRead(path + DeviceImageRules.Receipt);
+                        framed = !DeviceImageRules.ReadStamp(bytes, receipt);
+                    }
+                    var glass = custom ? null : Glass(root, key);
                     asset = new DeviceAsset(path, bytes, size.Width, size.Height,
-                        glass is { } g ? new Rect(g.X, g.Y, g.Width, g.Height) : null);
+                        glass is { } g ? new Rect(g.X, g.Y, g.Width, g.Height) : null, framed);
                 }
             }
         }
@@ -57,7 +65,7 @@ internal static partial class DeviceAssetResolver
 }
 
 // A decoded asset plus two small blurred silhouettes: contact and spread.
-internal sealed class DeviceAsset(string path, byte[] bytes, int width, int height, Rect? screen)
+internal sealed class DeviceAsset(string path, byte[] bytes, int width, int height, Rect? screen, bool framed)
 {
     public string Path { get; } = path;
     public int Width { get; } = width;
@@ -72,6 +80,7 @@ internal sealed class DeviceAsset(string path, byte[] bytes, int width, int heig
         await image.SetSourceAsync(stream);
         return image;
     }
+    public bool IsPhoto { get; } = framed;
     public Rect? Screen { get; } = screen;
     Task<(Silhouette Near, Silhouette Wide)?>? silhouette;
     public Task<(Silhouette Near, Silhouette Wide)?> SilhouetteAsync() => silhouette ??= Build();
@@ -200,7 +209,17 @@ internal static partial class Kit
         ShowAsync();
         async void ShowAsync()
         {
-            try { photo.Source = await asset.Image; }
+            try
+            {
+                var bitmap = await asset.Image;
+                if (asset.IsPhoto)
+                {
+                    art.CornerRadius = new(Math.Min(12, Math.Min(iw, ih) / 8));
+                    art.Background = new ImageBrush { ImageSource = bitmap, Stretch = Stretch.Uniform };
+                    return;
+                }
+                photo.Source = bitmap;
+            }
             catch (Exception) { Fallback(); return; }
             try
             {

@@ -27,11 +27,18 @@ public static class Probe
     public static Sample Capture(IReadOnlySensorSource? sensors = null)
     {
         if (!OperatingSystem.IsWindows()) return new(Error: "WindowsRequired");
-        return ReadWindows(sensors, false);
+        return ReadWindows(sensors, false, out _);
     }
 
-    public static Sample CaptureDaemon() => OperatingSystem.IsWindows()
-        ? ReadWindows(null, true) : new(Error: "WindowsRequired");
+    public static Sample CaptureDaemon() => CaptureDaemon(out _);
+
+    // A skip is independent of CPU / published sensor health.
+    public static Sample CaptureDaemon(out string? superIoDiagnostic)
+    {
+        superIoDiagnostic = null;
+        return OperatingSystem.IsWindows()
+            ? ReadWindows(null, true, out superIoDiagnostic) : new(Error: "WindowsRequired");
+    }
 
     // Separate from CaptureDaemon: creating the controller neither writes nor takes ownership.
     internal static Nct6687FanController? OpenFanController(NctFan channel)
@@ -45,12 +52,14 @@ public static class Probe
     }
 
     [SupportedOSPlatform("windows")]
-    private static Sample ReadWindows(IReadOnlySensorSource? sensors, bool daemon)
+    private static Sample ReadWindows(IReadOnlySensorSource? sensors, bool daemon, out string? superIoDiagnostic)
     {
         using var identity = WindowsIdentity.GetCurrent();
         bool elevated = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-        var board = Query("Win32_BaseBoard", ["Manufacturer", "Product"]).FirstOrDefault();
-        var cpu = Query("Win32_Processor", ["Name"]).FirstOrDefault();
+        var boards = Query("Win32_BaseBoard", ["Manufacturer", "Product", "Model"]);
+        var board = boards.Count == 1 ? boards[0] : null;
+        var processors = Query("Win32_Processor", ["Name"]);
+        var cpu = processors.FirstOrDefault();
         var bios = Query("Win32_BIOS", ["SMBIOSBIOSVersion", "ReleaseDate"]).FirstOrDefault();
         var drivers = Query("Win32_SystemDriver", ["State"], "Name = 'PawnIO'");
         bool pawn = drivers.Any(row => row[0] == "Running");
@@ -68,28 +77,82 @@ public static class Probe
         }
         string? error = daemon && elevated && !pawn
             ? drivers.Count == 0 ? "PawnIoNotInstalled" : "PawnIoNotRunning" : null;
-        if (daemon && elevated && pawn)
-        {
-            if (PawnSensors.Supports(cpu?[0])) (readings, error) = WithCpu(readings, () => PawnSensors.ReadCpu(cpu?[0]));
-            bool dedicated = Nct6687PawnIoReader.Matches(board?[0], board?[1]);
-            var merged = ReadBoard(readings, dedicated, new Nct6687PawnIoReader().Read,
-                new Nct679xPawnIoReader().ReadIfPresent, new IteSuperIoPawnIoReader().Read);
-            if (dedicated && ReferenceEquals(merged, readings)) error ??= "Nct6687ReadUnavailable";
-            readings = merged;
-        }
 
-        return new Sample(
+        superIoDiagnostic = null;
+        var sample = new Sample(
             Manufacturer: board?[0], Board: board?[1], Cpu: cpu?[0],
             BiosVersion: bios?[0], BiosDate: Codec.ParseDate(bios?[1]),
             Elevated: elevated, PawnIoRunning: pawn,
             Drives: ReadNvme(daemon), Pcie: display == null ? null : ReadLink(display),
             Sensors: readings, Error: error);
+        if (!daemon) return sample;
+
+        var platform = Identify(board, processors);
+        sample = ReadApprovedCpu(sample, platform, PawnSensors.ReadCpu);
+        return ReadBoard(sample, platform.Board, static () => new SignedLpcIo(), "", out superIoDiagnostic);
     }
 
-    // On a known X870E even a failed EC read must not start a different Super I/O probe.
-    internal static Sensor[] ReadBoard(Sensor[] published, bool dedicated, Func<Sensor[]> read6687,
-        Func<Sensor[]?> read679x, Func<Sensor[]> readIte) =>
-        WithBoard(published, dedicated ? read6687 : () => read679x() ?? readIte());
+    internal static Sample ReadApprovedCpu(Sample sample, PlatformIdentity platform, Func<CpuProfile, Sensor[]> read)
+    {
+        if (!sample.Elevated || sample.PawnIoRunning != true || platform.Profile is not { } profile) return sample;
+        var (readings, error) = WithCpu(sample.Sensors ?? [], () => read(profile));
+        return sample with { Sensors = readings, Error = error, CpuProfile = profile };
+    }
+
+    [SupportedOSPlatform("windows")]
+    internal static PlatformIdentity Identify()
+    {
+        var boards = Query("Win32_BaseBoard", ["Manufacturer", "Product", "Model"]);
+        return Identify(boards.Count == 1 ? boards[0] : null, Query("Win32_Processor", ["Name"]));
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static PlatformIdentity Identify(string?[]? board, List<string?[]> processors)
+    {
+        var systems = Query("Win32_ComputerSystem",
+            ["Manufacturer", "Model", "SystemFamily", "PCSystemTypeEx", "DomainRole"]);
+        var enclosures = Query("Win32_SystemEnclosure", ["ChassisTypes"]);
+        return new(BoardInfo(board, systems, enclosures), processors.Count == 1 ? processors[0][0] : null,
+            CpuIdentity.Current());
+    }
+
+    internal static BoardIdentity BoardInfo(string?[]? board, List<string?[]> systems, List<string?[]> enclosures)
+    {
+        // A missing or ambiguous system record cannot rule out a guest or server.
+        if (systems.Count != 1 || systems[0].All(string.IsNullOrWhiteSpace)) return default;
+        var system = systems[0];
+        return new(board?[0], board?[1], board?[2], system[0], system[1], system[2], system[3], system[4],
+            string.Join(",", enclosures.Select(e => e[0])));
+    }
+
+    internal static Sample ReadBoard(Sample sample, BoardIdentity board, Func<ILpcIo> open, string suffix,
+        out string? diagnostic)
+    {
+        var approval = BoardApprovalPolicy.Evaluate(board);
+        diagnostic = null;
+        if (approval.Path == SuperIoPath.Unapproved)
+        {
+            diagnostic = $"SuperIoUnapproved.{approval.Reason}";
+            System.Diagnostics.Trace.TraceInformation(diagnostic);
+            // Codec suppresses sensor metrics on an unknown error. Keep good readings
+            // intact and expose the separate diagnostic even with a healthy CPU.
+            return Codec.Complete(sample) ? sample : sample with { Error = diagnostic };
+        }
+        if (!sample.Elevated || sample.PawnIoRunning != true) return sample;
+
+        Sensor[] published = sample.Sensors ?? [];
+        var merged = approval.Path switch
+        {
+            SuperIoPath.Nct6687 => WithBoard(published, new Nct6687PawnIoReader(open, suffix).Read),
+            SuperIoPath.Nct679x => WithBoard(published, new Nct679xPawnIoReader(approval, open, suffix).Read),
+            SuperIoPath.Ite => WithBoard(published, new IteSuperIoPawnIoReader(approval, open, suffix).Read),
+            _ => published
+        };
+        var error = sample.Error;
+        if (approval.Path == SuperIoPath.Nct6687 && ReferenceEquals(merged, published))
+            error ??= "Nct6687ReadUnavailable";
+        return sample with { Sensors = merged, Error = error };
+    }
 
     internal static Sensor[] WithBoard(Sensor[] published, Func<Sensor[]> read)
     {
@@ -228,7 +291,7 @@ public static class Probe
                         {
                             object? v = property.Value;
                             if (v is not null and not DBNull)
-                                values[i] = Convert.ToString(v, CultureInfo.InvariantCulture)?.Trim();
+                                values[i] = WmiValue(v);
                         }
                         finally { Marshal.ReleaseComObject(property); }
                     }
@@ -253,6 +316,10 @@ public static class Probe
         }
         return result;
     }
+
+    internal static string? WmiValue(object value) => value is Array array
+        ? string.Join(",", array.Cast<object>().Select(v => Convert.ToString(v, CultureInfo.InvariantCulture)))
+        : Convert.ToString(value, CultureInfo.InvariantCulture)?.Trim();
 
     private static Link? ReadLink(string?[] display)
     {

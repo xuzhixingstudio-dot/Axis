@@ -87,7 +87,7 @@ public sealed partial class MainWindow
             return Box(card);
         }
         card.Children.Add(Even(8, Btn(Loc.ReloadPacks.Text, () => Send(new ReloadProtocolPacks())),
-            Btn(Loc.ExportRedactedReport.Text, () => Send(new ExportHardwareReport()), P.Accent, P.OnAccent)));
+            Btn(Loc.ReportTitle.Text, () => OpenReportSheet(overview.Unmatched), P.Accent, P.OnAccent, enabled: !overview.Unmatched.IsDefaultOrEmpty)));
         return Box(card);
     }
 
@@ -104,13 +104,14 @@ public sealed partial class MainWindow
             ? StatusLine(Loc.DaemonStale.Text, Amber) : StatusLine(ReadOnly ? Loc.DisplayConsoleReadOnly.Text : Loc.Live.Text, Mint)));
         foreach (var (name, status) in new[] {
             (Loc.BoardSensors.Text, Humanize(Devices.FirstOrDefault(d => d.Category == DeviceCategory.System)?.Find<Telemetry>()?.Source ?? Loc.ServiceDisconnected.Text).Replace(Loc.DaemonDisconnected.Zh, Loc.ServiceDisconnected.Text)),
-            (Loc.GPUTelemetry.Text, FindMetric(Devices.FirstOrDefault(d => d.Category == DeviceCategory.Gpu), "core") == null ? Loc.HardwareSessionTemperatureUnavailable.Text : Loc.ConsolesOnline.Text),
+            (Loc.GPUTelemetry.Text, Devices.Any(d => d.Category == DeviceCategory.Gpu && UiPolicy.Temperature(d) != null) ? Loc.ConsolesOnline.Text : Loc.HardwareSessionTemperatureUnavailable.Text),
             (Loc.SystemAudio.Text, Loc.Endpoints.Format(With<AudioRouting>()?.Find<AudioRouting>()?.Endpoints.Count ?? 0)),
             (Loc.DisplaySettings.Text, Loc.Items.Format(With<DisplayDdc>()?.Find<DisplayDdc>()?.Items.Count ?? 0)),
             (Loc.DisplayLayout.Text, Loc.Outputs.Format(With<DisplayTopology>()?.Find<DisplayTopology>()?.Outputs.Length ?? 0)) })
             channels.Children.Add(Pair(T(name, FBody), T(status, FSmall, Slate)));
         foreach (var line in state.Live!.Diagnostics) channels.Children.Add(Pair(T(line, FSmall, Slate), Tag(Loc.HardwareSessionSystem.Text, fg: P.Muted)));
         foreach (var issue in state.Live.Unavailable) channels.Children.Add(Wrap(issue, FSmall, Amber));
+        BuildBoardSetupDiagnostics(channels);
         var left = V(18, policy, Box(radar), Box(channels));
         var scopes = V(12, Pair(Heading(Loc.FirmwareMaintenance.Text), Btn(state.GlobalMaintenance ? Loc.ExitMaintenanceForAll.Text : Loc.MaintainAll.Text,
             () => Send(new SetMaintenance(!state.GlobalMaintenance)), height: 28)));
@@ -154,6 +155,7 @@ public sealed partial class MainWindow
         if (pending == 0) locks.Children.Add(T(Loc.NoMismatchesYouCanVerifyAgainAfter.Text, FSmall, Slate));
         var right = V(18, Box(scopes), Box(diff), Box(locks));
         if (state.Live.Protocols is { } packs) right.Children.Insert(0, ProtocolCard(packs));
+        BuildProtocolPackImportRow(right);
         left.VerticalAlignment = right.VerticalAlignment = VerticalAlignment.Top;
         return V(18, Pair(Heading(Loc.SafetyDiagnostics.Text, "SAFETY"), pending > 0 ? StatusLine(Loc.PendingChecks.Format(pending), Amber) : StatusLine(Loc.AllWritesVerified.Text, Mint)), Even(18, left, right));
     }

@@ -375,7 +375,7 @@ public sealed partial class LiveControlledHubClient
 
     private Outcome Preview(Patch patch)
     {
-        if (controls.Display.RollbackFailed) return Outcome.Locked;
+        if (controls.Display.RollbackFailed || layoutUnverified) return Outcome.Locked;
         DisplayTopology top;
         try { top = controls.Display.Read(); }
         catch (Exception) { return Outcome.Disconnected; }
@@ -393,6 +393,7 @@ public sealed partial class LiveControlledHubClient
                 state.Hdr && (!state.Enabled || !o.HdrSupported))) return Outcome.Invalid;
         try
         {
+            originalLayout ??= top.Layout;
             controls.Display.Preview(layout);
             Update(Display, controls.Display.Read());
             return Outcome.Applied;

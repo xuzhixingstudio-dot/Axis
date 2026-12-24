@@ -8,16 +8,20 @@ public sealed partial class MainWindow
 
     void Notify(string text, bool fault = false, string key = "note") { if (text != "") toasts.Show(text, fault: fault, key: key); }
 
-    void Post(string lane, string slot, Func<Task> work) => queue.Post(lane, slot, toasts.Scope.Capture(async () =>
+    void Post(string lane, string slot, Func<Task> work)
     {
-        try { await work(); }
-        catch (ObjectDisposedException) { }
-        catch (Exception e)
+        if (Suspended) return;
+        queue.Post(lane, slot, toasts.Scope.Capture(async () =>
         {
-            if (!closed) Notify(Loc.ActionFailedRetry.Text + e.Message, fault: true, key: lane + ":" + slot);
-            epoch++;
-        }
-    }));
+            try { await work(); }
+            catch (ObjectDisposedException) { }
+            catch (Exception e)
+            {
+                if (!closed) Notify(Loc.ActionFailedRetry.Text + e.Message, fault: true, key: lane + ":" + slot);
+                epoch++;
+            }
+        }));
+    }
 
     void Settled(string lane) => Refresh(settled: lane);
     // The user said no, or the write was refused. Controls that already moved spring back to the hardware value.
@@ -33,14 +37,15 @@ public sealed partial class MainWindow
         Send(write);
     }
 
-    async void Send(HubCommand cmd, bool closeOnSuccess = false)
+    async void Send(HubCommand cmd)
     {
+        if (Suspended) return;
         if (ReadOnly && cmd is not (SetMaintenance or SetReleased or ReloadProtocolPacks or ExportHardwareReport or SetColorway)) { ExplainReadOnly(); Revert(cmd); return; }
         if (cmd is SetMaintenance { Enabled: true } or SetReleased { Released: true }) switchPreview?.Pause();
         if (await Approve(cmd) is not { } approved) { if (!closed) Revert(cmd); return; }
-        if (closed) return;
+        if (Suspended) return;
         // The 15-second answer must not wait behind anything.
-        if (approved is ResolveDisplay or ConfirmDisplaySizeMode or RevertDisplaySizeMode) { await Urgent(approved, closeOnSuccess); return; }
+        if (approved is ResolveDisplay or ConfirmDisplaySizeMode or RevertDisplaySizeMode) { await Urgent(approved); return; }
         var (lane, slot) = approved switch
         {
             Write w => (w.DeviceId, WriteQueue.SlotOf(w.Change)),
@@ -51,14 +56,13 @@ public sealed partial class MainWindow
         Post(lane, slot, () => Execute(approved));
     }
 
-    async Task Urgent(HubCommand cmd, bool closeOnSuccess)
+    async Task Urgent(HubCommand cmd)
     {
         try
         {
             var reply = await hub.ExecuteAsync(cmd);
             if (closed) return;
             state = reply.State;
-            if (reply.Success && closeOnSuccess) { Close(); return; }
             Report(cmd, reply);
         }
         catch (ObjectDisposedException) { return; }

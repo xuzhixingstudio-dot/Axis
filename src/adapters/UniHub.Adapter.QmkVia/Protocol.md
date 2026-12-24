@@ -24,7 +24,7 @@
 
 ## 宿主接线与验收
 
-当前宿主仅在现有 HID 枚举后调用 `Probe.Matches` 核对接口信息。下列主动查询与写入步骤供后续真机接入使用，尚未开放。
+P1 宿主在安全枚举后按物理设备匹配唯一 Raw HID 集合。通过 `ReadOnlyKeyboard` 只查 01 版本和 11 层数，两条查询共用 750 毫秒预算，完成后立即关闭流。友好名称来自清理后的系统产品描述。VIA、Vial 或已知配置助手运行时仅识别，不打开协议流。每次发送前复核会话、维护、释放、冲突和连接代次，断连、错包或超时即停止。以下是独立 Driver 的用法，P1 宿主不接入矩阵、灯光、宏或写入接口。
 
 1. 适配器随宿主编译发布，独立插件验签仍是后续目标。工程仅引用 UniHub.Shared，链接仓库的 WindowsHidMetadata.cs，在本程序集内复用只读枚举与设备祖先过滤。不要从用户包导入写权限。
 2. Windows 后台线程遍历 `Probe.Enumerate()`。为每个候选分别创建 `new Driver(device)`，先调用 `Pull()` 核对版本和层数。该接口也可能属于非 VIA 设备，单个设备超时、拒绝访问或应答不合法时隔离该候选。不要按 VID/PID 选第一把同型号键盘。
@@ -53,4 +53,4 @@
 - 每个键盘或鼠标的 `LivePeripheral.Read` 在 `Device.OnboardMacroBank` 返回当前已读快照。日常轮询复用已校验缓存。首次接管、重连或显式同步时重读。无证据则留空，不按品牌猜测。
 - `LivePeripheral.PullMacros` 对接独立读取。`LivePeripheral.WriteMacroSlot` 接收已确认的 `WriteMacroSlot`，返回 `(result.Outcome, result.Bank)`。设备通道负责协议、容量和独立回读。禁止以请求内容代替回读。写入共享配置块时必须同步原有键位和配置的回读与停写。
 - 只支持组合键的设备设置 `SupportsComboOnly = true`，每个物理目标映射一个槽位，在 `AssignedTargets` 标出目标。用修饰键按下、单主键轻按、修饰键逆序抬起表达组合。空步骤表示清空。禁止使用主机回放补足不支持的类型或循环。
-- 当前正式宿主仍只做 VIA 接口识别。没有为未知键盘启用主动写入。development 测试为内存设备和合成报文。Windows 可运行 `UniHub.Host.exe --mode=mock --page=focus:3 --device=he` 查看工作室，`--mode=mock --page=focus:4 --device=mouse` 查看组合键。验证录制时切换窗口，确认返回后不会自动继续。清空仅修改草稿，确认写入后再同步检查。
+- 当前正式宿主只读取 VIA 版本和层数。没有为未知键盘启用主动写入。development 测试为内存设备和合成报文。Windows 可运行 `UniHub.Host.exe --mode=mock --page=focus:3 --device=he` 查看工作室，`--mode=mock --page=focus:4 --device=mouse` 查看组合键。验证录制时切换窗口，确认返回后不会自动继续。清空仅修改草稿，确认写入后再同步检查。

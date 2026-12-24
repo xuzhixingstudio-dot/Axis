@@ -4,6 +4,7 @@
       <_Root>$(MSBuildThisFileDirectory.Replace('\', '/').TrimEnd('/').ToLowerInvariant())/src</_Root>
       <_Dir>$(MSBuildProjectDirectory.Replace('\', '/').TrimEnd('/').ToLowerInvariant())</_Dir>
       <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.shared'">Shared</_Layer>
+      <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.setuphelper'">SetupHelper</_Layer>
       <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.transport'">Transport</_Layer>
       <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.ipc'">Ipc</_Layer>
       <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.thermalguard'">ThermalGuard</_Layer>

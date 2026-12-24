@@ -165,6 +165,8 @@ internal sealed class ThermalRouter : IDisposable
             new(result, write == null ? state : Describe(state), result == Outcome.Applied || write == null ? [] : [write]) { Message = reason };
         lock (gate)
         {
+            if (token.IsCancellationRequested && write?.Change is RestoreAuto)
+                return Result(Outcome.Disconnected, "热控请求已取消，自动控制归还未确认");
             token.ThrowIfCancellationRequested();
             if (disposed || id == Guid.Empty || owner != Guid.Empty && id != owner)
                 return Result(Outcome.Locked, "热控已由其他窗口接管");
@@ -176,8 +178,15 @@ internal sealed class ThermalRouter : IDisposable
             }
             if (!Valid(write)) return Result(Outcome.Invalid);
             if (write.Change is RestoreAuto restore)
-                return Restore(write.DeviceId, restore.Index) ? Result(Outcome.Applied) :
-                    Result(Outcome.ReadbackMismatch, "自动控制归还未确认，请重试");
+            {
+                // Still attempt a safe restore after a queue delay. A late result is
+                // not an on-time acknowledgement and the caller can retry idempotently.
+                bool restored = Restore(write.DeviceId, restore.Index);
+                if (Expired() || token.IsCancellationRequested)
+                    return Result(Outcome.Disconnected, $"{write.DeviceId} 自动控制归还超时或已取消，请重试确认");
+                return restored ? Result(Outcome.Applied, $"{write.DeviceId} 指定项已归还或未接管") :
+                    Result(Outcome.ReadbackMismatch, $"{write.DeviceId} 自动控制归还未确认，请重试");
+            }
             if (Expired()) return Result(Outcome.Locked, "热控请求已超时，请重新确认");
             if (!state.Devices.TryGetValue(write.DeviceId, out var device) || !Supported(device))
                 return Result(Outcome.Disconnected, "未取得匹配的硬件读数");
@@ -221,12 +230,13 @@ internal sealed class ThermalRouter : IDisposable
                         _ => throw new InvalidOperationException()
                     };
                     if (!result.Success)
-                        return Result(result.Status == Gpu.ControlStatus.ReadbackMismatch ? Outcome.ReadbackMismatch :
+                        return Result(gpu.HasOverrides || result.Status == Gpu.ControlStatus.ReadbackMismatch ? Outcome.ReadbackMismatch :
                             Outcome.Locked, $"目标 {write.Change} · {result.Status} {result.Message}");
                     if (!RecordReadback(gpu))
                     {
-                        Restore("gpu", null);
-                        return Result(Outcome.ReadbackMismatch, "显卡写后状态未取得，已请求恢复硬件自动控制。");
+                        bool restored = Restore("gpu", null);
+                        return Result(Outcome.ReadbackMismatch, restored ? "显卡写后状态未取得，已恢复硬件自动控制。" :
+                            "显卡写后状态未取得，硬件自动控制归还未确认，请重试。");
                     }
                     if (write.Change is FollowTemperature c)
                     {
@@ -270,8 +280,9 @@ internal sealed class ThermalRouter : IDisposable
             }
             catch (Exception e) when (Board.Nct6687PawnIoReader.Unavailable(e) || e is System.Runtime.InteropServices.COMException)
             {
-                Restore(write.DeviceId, null);
-                return Result(Outcome.Locked, "热控通道不可用 · " + e.Message);
+                return Restore(write.DeviceId, null)
+                    ? Result(Outcome.Locked, "热控通道不可用 · " + e.Message)
+                    : Result(Outcome.ReadbackMismatch, "热控通道异常，自动控制归还未确认，请重试");
             }
             finally
             {
@@ -308,7 +319,8 @@ internal sealed class ThermalRouter : IDisposable
                 var sample = Temperature(state, program.Setting.Source);
                 if (sample is { } s && fan.SetManualPwm((int)program.Response.Evaluate(s.Degrees, TimeProvider.System),
                     s.Time, continuing: true)) continue;
-                fan.RestoreBiosAuto();
+                if (!fan.RestoreBiosAuto())
+                    System.Diagnostics.Trace.TraceError("主板通道 {0} 温源失效，自动控制归还未确认", key.Item2);
                 programs.Remove(key);
                 targets.Remove(key);
             }
@@ -330,18 +342,29 @@ internal sealed class ThermalRouter : IDisposable
 
     private bool Restore(string device, int? index)
     {
+        try { return RestoreCore(device, index); }
+        catch (Exception e)
+        {
+            // Retain the controller for retry. Never let one failing adapter prevent
+            // the watchdog from attempting to restore the other device.
+            System.Diagnostics.Trace.TraceError("{0} RestoreAuto: {1}", device, e.GetType().Name);
+            return false;
+        }
+    }
+
+    private bool RestoreCore(string device, int? index)
+    {
         bool ok = true;
         if (device == "gpu" && gpu != null)
         {
             if (index is int i)
             {
                 ok = !targets.ContainsKey((device, i)) || gpu.RestoreFan((uint)i).Success;
-                if (ok) RecordReadback(gpu);
+                if (ok) ok = RecordReadback(gpu);
                 if (ok && !gpu.HasOverrides) { gpu.Dispose(); gpu = null; }
             }
-            else if (gpu.RestoreAll().Success)
+            else if (gpu.RestoreAll().Success && !gpu.HasOverrides && RecordReadback(gpu))
             {
-                RecordReadback(gpu);
                 gpu.Dispose();
                 gpu = null;
             }
@@ -364,12 +387,13 @@ internal sealed class ThermalRouter : IDisposable
         return ok;
     }
 
-    internal void Release()
+    internal bool Release()
     {
         lock (gate)
         {
-            Restore("gpu", null);
-            Restore("board", null);
+            bool graphics = Restore("gpu", null);
+            bool board = Restore("board", null);
+            return graphics && board;
         }
     }
 
@@ -377,9 +401,10 @@ internal sealed class ThermalRouter : IDisposable
     {
         lock (gate)
         {
+            if (disposed) return;
+            if (!Release()) throw new InvalidOperationException("散热自动控制归还未确认，看门狗将继续重试");
             disposed = true;
             timer.Dispose();
-            Release();
         }
     }
 }

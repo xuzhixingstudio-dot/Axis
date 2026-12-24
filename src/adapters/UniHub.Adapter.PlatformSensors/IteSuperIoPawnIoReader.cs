@@ -6,12 +6,10 @@ internal sealed class IteSuperIoPawnIoReader
     private readonly string suffix;
     private readonly IteSuperIoRail? plus12, plus5;
 
-    internal IteSuperIoPawnIoReader(IteSuperIoRail? plus12 = null, IteSuperIoRail? plus5 = null)
-        : this(() => new SignedLpcIo(), "", plus12, plus5) { }
-
-    internal IteSuperIoPawnIoReader(Func<ILpcIo> open, string suffix,
+    internal IteSuperIoPawnIoReader(BoardApprovalPolicy approval, Func<ILpcIo> open, string suffix,
         IteSuperIoRail? plus12 = null, IteSuperIoRail? plus5 = null)
     {
+        if (approval.Path != SuperIoPath.Ite) throw new IOException("Super I/O path not approved");
         this.open = open;
         this.suffix = suffix;
         this.plus12 = plus12;

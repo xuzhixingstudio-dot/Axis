@@ -4,6 +4,21 @@ namespace UniHub.Adapter.Telemetry.Tests;
 
 public class IteSuperIoSensorsTests
 {
+    private static readonly BoardIdentity Board = new("Gigabyte Technology Co., Ltd.", "X570 AORUS MASTER");
+    private static readonly BoardApprovalPolicy Approval = BoardApprovalPolicy.Evaluate(Board);
+
+    [Fact]
+    public void ApprovedIteUsesIteEntrySequenceDirectly()
+    {
+        var ports = new Ports { Id = 0x8688 };
+        var result = Probe.ReadBoard(new(Elevated: true, PawnIoRunning: true),
+            Board, () => ports, ports.Suffix, out var diagnostic);
+        Assert.Null(diagnostic);
+        Assert.Equal([0x87, 0x01, 0x55, 0x55], ports.Keys);
+        Assert.Equal(1, ports.Closes);
+        Assert.Contains(result.Sensors!, s => s.Name == "IT8688E" && s.Kind == "ChipId");
+    }
+
     // Synthetic EC reads. Deliberately non-adjacent byte pairs and sparse input numbers.
     [Theory]
     [InlineData(0x8686, "IT8686E", 6)]
@@ -331,7 +346,7 @@ public class IteSuperIoSensorsTests
         private byte selector, device = 9, index;
 
         internal IteSuperIoPawnIoReader Reader(IteSuperIoRail? a = null, IteSuperIoRail? b = null) =>
-            new(() => { Opens++; return this; }, Suffix, a, b);
+            new(Approval, () => { Opens++; return this; }, Suffix, a, b);
 
         public void SelectSlot(int value)
         {

@@ -69,7 +69,7 @@ internal sealed class HubService : ServiceBase
             Path.Combine(AppContext.BaseDirectory, "UniHub.Host.exe"),
             Path.Combine(AppContext.BaseDirectory, "UniHub.SessionAgent.exe"), ReportAsync);
         hub!.Agent.Reset();
-        server.SessionRevoked += kind => { hub.Thermal.Release(); hub.Agent.Record(new(kind)); };
+        server.SessionRevoked += kind => { ReleaseThermal(); hub.Agent.Record(new(kind)); };
         running = server.RunAsync();
         if (running.IsCompleted) running.GetAwaiter().GetResult();
     }
@@ -82,10 +82,16 @@ internal sealed class HubService : ServiceBase
         return ValueTask.FromResult(new AgentResponse());
     }
 
+    private void ReleaseThermal()
+    {
+        if (hub?.Thermal.Release() == false)
+            System.Diagnostics.Trace.TraceError("会话已吊销，散热自动控制归还未确认，看门狗将继续重试");
+    }
+
     private void Detach()
     {
         server?.Revoke();
-        hub?.Thermal.Release();
+        ReleaseThermal();
         running?.GetAwaiter().GetResult();
         hub?.Memory.Reset();
         server?.Dispose();

@@ -9,7 +9,7 @@ Reference 报告 Ryzen 9 9950X3D，Family 26 / Model 68 / Stepping 0，CPUID.1:E
 | AMDFamily0F | 8404 | AmdFamily0F.GetThermtrip(int,uint)、ReadMsr | 其他 CPU |
 | AMDFamily10 | 16836 | AmdFamily10.ReadMiscCtl(int,uint)、ReadSmu(uint)、MeasureTscMultiplier | 其他 CPU |
 | AMDFamily17 | 9300 | AmdFamily17.ReadSmn(uint) → uint、ReadMsr(uint,out uint,out uint) → bool、ReadMsr(uint,out ulong) → bool | 仅前两个签名 |
-| IntelMSR | 4068 | IntelMsr.ReadMsr(uint,out ulong) 等 | 其他 CPU |
+| IntelMSR | 4068 | IntelMsr.ReadMsr(uint,out uint,out uint) → bool、ReadMsr(uint,out ulong) 及亲和性重载 | P1 只用第一个签名 |
 | IsaBridgeEC | 51628 | IsaBridgeEc.ReadMmio(long,long,long,out byte)、Map、TrySetState、WriteMmio | 无已验证的无状态 NCT 页读 |
 | LpcACPIEC | 2612 | LpcAcpiEc.ReadPort(byte)、WritePort(byte,byte) | ACPI EC，未采用 |
 | LpcCrOSEC | 19692 | LpcCrOSEc.ReadMemmap(byte,byte)、EcCommand | ChromeOS EC，未采用 |
@@ -19,13 +19,16 @@ Reference 报告 Ryzen 9 9950X3D，Family 26 / Model 68 / Stepping 0，CPUID.1:E
 | SmbusNCT6793 | 17548 | ioctl_smbus_xfer、ioctl_identity | 无对应托管类型，不接入 |
 | SmbusPIIX4 | 37260 | ioctl_smbus_xfer、ioctl_piix4_port_sel | 无对应托管类型，不接入 |
 
-## CPU
+## CPU（P1，2026-12-24）
 
-按钉选包源码 [Amd17Cpu.Processor.UpdateSensors](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/3d331e3370efb858411f19511373eff65a218701/LibreHardwareMonitorLib/Hardware/Cpu/Amd17Cpu.cs#L205-L399) 核对。仅当 Daemon 已提权、PawnIO 正在运行、处理器名称匹配且 CPUID 为 1Ah/44h 时，使用 AmdFamily17。其 IL 的读取调用名分别为 `ioctl_read_smn`、`ioctl_read_msr`。资源还包含写操作名，适配器禁止直接引用通用 PawnIo.Execute、控制对象或其他模块。
+development 重新核对上述 DLL 摘要、12 项资源、CPU 模块的构造函数、读取方法签名及 IL。IntelMSR 资源只发现 `ioctl_read_msr`，包含 0x1A2、0x1B1、0x19C 三个读地址。AMDFamily17 资源同时有 `ioctl_read_smn`、`ioctl_read_msr` 和 `ioctl_write_msr`，仅用前两项。RyzenSMU 有命令和写接口，不加载。PE 测试核对实际编译引用。未在 Mac 上加载驱动或单独验证模块签名，运行时仍由 PawnIO 驱动验签。
 
-- 在同一把 `Global\Access_PCI` 锁内只读 SMN 0x59800（tctl）、0x59B08（ccd.1）、0x59B0C（ccd.2）。CCD 有效位及偏移也可对照 [Linux k10temp](https://github.com/torvalds/linux/blob/master/drivers/hwmon/k10temp.c)。无效值省略，温度测试使用合成数据。
-- MSR 0xC0010299 和 0xC001029B 分别提供能量单位和封装能耗计数，差分得 package。保留现有键名。工作台合并 tctl、package、`cpu.ccd1`、`cpu.ccd2` 及主板温度、转速和电压，保留本地 NVMe 实测值。
-- 上游明确屏蔽 0x44 的 SVI 核心与 SoC 电压。没有直读这两路，也不将 VID 当作电压。vcore、vsoc 采用主板 EC 通道或已发布的 LHM WMI 数据。
+[型号与读数键](CpuApproval.cs)限定单封装。CPUID 厂商、家族、型号和完整品牌串与唯一的 WMI 处理器名称共同核对。无系统身份、移动平台、服务器、虚拟机或非白名单名称均不直读 CPU。虚拟化检查保留 [Hyper-V 宿主分区](https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/tlfs/feature-discovery)与来宾的区别，系统身份否决优先。仅提权 Daemon 在 PawnIO 已运行且通过信任检查后打开模块。收益评估只看身份，CPU 和主板分别判断。`Confirmed` 表示项目历史上已采到对应型号的读数，其他白名单型号为 `Likely`，本机实际可用性仍须以实时读数为准。
+
+- AMD 按钉选包 [Amd17Cpu](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/3d331e3370efb858411f19511373eff65a218701/LibreHardwareMonitorLib/Hardware/Cpu/Amd17Cpu.cs#L205-L399) 和 [k10temp](https://github.com/torvalds/linux/blob/master/drivers/hwmon/k10temp.c) 核对。在 `Global\Access_PCI` 锁内读 SMN 0x59800。范围位与 TjSel 同时命中只扣一次 49 °C。Tctl 保持控制温度，1600X、1700X、1800X 单列减 20 °C 的 Tdie，2700X 减 10 °C。17h/01h、08h 不读 CCD。17h/71h、19h/21h 从 0x59954 开始，19h/61h、1Ah/44h 从 0x59B08 开始，只读名单指定的一或两路，间隔 4 字节，要求 bit 11 有效。
+- AMD MSR 0xC0010299 和 0xC001029B 提供能量单位和 32 位封装能耗计数，按单调时间计算无符号差分。间隔限 50 毫秒到 30 秒，单位指数 8–16，结果限 0.01 W 至不足 500 W。首次、单位变动、无效计数和异常跳变省略。不读 SVI，不将 VID 当作电压。
+- Intel 仅开放 [Family 6 桌面型号](https://github.com/torvalds/linux/blob/master/arch/x86/include/asm/intel-family.h)中的指定 Core 零售型号。按 [coretemp](https://github.com/torvalds/linux/blob/master/drivers/hwmon/coretemp.c) 读取 0x1A2 的 TjMax，拒绝缺失值或超出 70–115 °C 的目标。0x1B1 和 0x19C 各自要求 bit 31 有效。第 12–14 代只用封装，第 6–11 代支持 DTS 时另列当前采样核心。不会将单个核心补成封装，也不把 Intel 温度绑定到 AMD Tctl 风扇曲线。
+- 现有服务继续转换 `tctl`、`package`、`ccd.1`、`ccd.2`。额外读数通过主板遥测槽的 `board.cpu.tdie`、`board.cpu.package`、`board.cpu.core` 传至展开详情。新增型号只做离线合成验证，仍需 Windows 对照 HWiNFO 验证实际品牌串、有效位、温度和功耗。
 
 ## NCT6687-R
 

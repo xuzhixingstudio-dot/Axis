@@ -21,98 +21,275 @@ public partial class App : Application
 
     public App() => InitializeComponent();
 
-    protected override async void OnLaunched(LaunchActivatedEventArgs args)
+    SingleInstanceGuard? instance;
+    static string? Option(string key) => Environment.GetCommandLineArgs()
+        .FirstOrDefault(x => x.StartsWith("--" + key + "=", StringComparison.Ordinal))?[(key.Length + 3)..];
+
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        string? Option(string key) => Environment.GetCommandLineArgs()
-            .FirstOrDefault(x => x.StartsWith("--" + key + "="))?[(key.Length + 3)..];
+        if (!HostPrivilegeGuard.CanStart()) { Environment.ExitCode = 1; Exit(); return; }
         var mode = LaunchOptions.ParseMode(Option("mode"));
         var screenshot = Option("screenshot");
-        if (screenshot == null)
+        if (WindowLifecycle.NeedsInstance(mode.Desk(), screenshot != null))
         {
-            var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UniHub");
-            persistence = new StatePersistence(mode == LaunchMode.Mock ? Path.Combine(directory, "Mock") : directory);
-        }
-        WindowTheme.Select(Option("theme") ?? persistence?.Load().State.Theme ?? ThemeIds.Light);
-        var sandbox = mode == LaunchMode.Mock ? new MockHubClient() : null;
-        var desktop = new DesktopSession(screenshot == null);
-        var deck = new DeckListener();
-        var protocols = new ProtocolDiagnostics(new(), HardwareInventory.Scan);
-        IHubIpcClient hub = mode switch
-        {
-            LaunchMode.Daemon => new DaemonViewClient(new NamedPipeHubClient()),
-            LaunchMode.DaemonDev => new DaemonViewClient(NamedPipeHubClient.ForConsole()),
-            LaunchMode.Mock => sandbox!,
-            _ => new UnifiedLiveHubClient(LiveAdapters.CreateControlled(Option("wol-mac"), persistence, Option("tv-ip"), desktop, deck, protocols),
-                mode == LaunchMode.ReadOnly, DaemonViewClient.ForLiveControl(),
-                await Task.Run(PeripheralReads.Diagnostics), protocols,
-                desktop,
-                new DeviceAppearance(new(), new ColorwayStore(), HardwareInventory.Identify))
-        };
-        deck.Client = hub;
-        var baseline = await hub.PullAsync();
-        var device = Option("device");
-        if (device == "monitor") device = baseline.Devices.Values.FirstOrDefault(d => d.Find<DisplayDdc>() != null)?.Id;
-        // The frozen screenshot client cannot perform the focus page's on-demand read.
-        if (screenshot != null && mode == LaunchMode.Control && Option("page")?.Split(':')[0] == "focus" &&
-            device != null && baseline.Devices.TryGetValue(device, out var keyboard) &&
-            keyboard.Connected && keyboard.Handle == HandleState.Acquired && keyboard.Find<KeyboardMatrix>() is { Keys.IsEmpty: true })
-            baseline = (await hub.ExecuteAsync(new Write(device, new RefreshKeyboardMatrix()))).State;
-        if (sandbox != null && Option("demo") == "true")
-        {
-            foreach (var d in baseline.Devices.Values)
+            var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            try { instance = new(() => dispatcher.TryEnqueue(Restore)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
             {
-                if (d.Find<Dpi>() is { } dpi && dpi.Stages.Contains(1600))
-                    await sandbox.ExecuteAsync(new Write(d.Id, new SetDpi(dpi.Stages, dpi.Stages.IndexOf(1600))));
-                if (d.Find<RapidTrigger>()?.Settings is { } rt)
-                    await sandbox.ExecuteAsync(new Write(d.Id, new ApplyTrigger(rt with
-                    { Enabled = true, Default = rt.Default with { Actuation = 0.15m } })));
-                if (d.Find<Eq>() is { } eq && eq.Presets.TryGetValue("脚步", out var bands))
-                    await sandbox.ExecuteAsync(new Write(d.Id, new SetEq(bands)));
-                if (d.Find<GameAudio>()?.Presets.FirstOrDefault(p => p.Preset == EqPreset.Fps1) is { } profile)
-                    await sandbox.ExecuteAsync(new Write(d.Id, new SetEqProfile(profile)));
-            }
-        }
-        var client = screenshot != null && sandbox == null ? new FrozenView(baseline) : hub;
-        var firmware = hub is DaemonViewClient ? null : FirmwareUpdateCoordinator.TryCreate(client,
-            HardwareInventory.Identify, FirmwareTools.Create(sandbox != null), simulate: sandbox != null);
-        main = new MainWindow(client, baseline, sandbox == null ? baseline : await sandbox.PullAsync(), Option("page"), device,
-            sandbox == null ? (_, _, _) => { } : sandbox.Simulation.FailNextReadback, ToggleBattery, hub is DaemonViewClient, firmware);
-        main.ThemeToggle += ChangeTheme;
-        main.LanguageChanged += () => tray?.RefreshLanguage();
-        main.SnapshotChanged += snapshot => floating?.UpdateSnapshot(snapshot);
-        main.Closed += (_, _) => { Cleanup(); (hub as IDisposable)?.Dispose(); };
-        if (sandbox != null && screenshot != null && Option("press") == "active") main.ShowPressSample();
-        await ShowAsync(main, main.ToggleBattery, screenshot);
-        if (hub is UnifiedLiveHubClient && Environment.GetEnvironmentVariable("UNIHUB_LIVE_SUMMARY") == "1")
-            await WriteLiveSummary(baseline);
-
-        async Task ShowAsync(Window window, Action toggle, string? path)
-        {
-            WindowTheme.Apply(window);
-            try { window.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "assets", "brand", "axis.ico")); }
-            catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Using embedded window icon: {0}", ex.Message); }
-            if (path != null) window.Content.IsHitTestVisible = false;
-            if (path == null)
-            {
-                void Restore()
-                {
-                    if (window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p)
-                        p.Restore();
-                    window.AppWindow.Show();
-                    window.Activate();
-                }
-                try
-                {
-                    tray = new TrayIcon(WinRT.Interop.WindowNative.GetWindowHandle(window), Restore, toggle);
-                }
-                catch (InvalidOperationException e) { System.Diagnostics.Trace.TraceError(e.Message); }
-                if (tray == null || !LaunchOptions.Minimized(Environment.GetCommandLineArgs())) window.Activate();
+                System.Diagnostics.Trace.TraceError("Instance guard: {0}", e.Message);
+                Environment.ExitCode = 1;
+                Exit();
                 return;
             }
-            window.Activate();
-            try { await Capture.SaveAsync(window, path, int.TryParse(Option("scroll"), out var y) ? y : 0); }
-            catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode = 1; }
-            finally { if (!exiting) window.Close(); }
+            if (!instance.Primary)
+            {
+                instance.Dispose();
+                if (screenshot != null) Environment.ExitCode = 1;
+                Exit();
+                return;
+            }
+        }
+        OpenDesk(mode, screenshot, LaunchOptions.Minimized(Environment.GetCommandLineArgs()));
+    }
+
+    void Restore()
+    {
+        if (exiting || main is not { } window) return;
+        if (window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+            presenter.Restore();
+        window.AppWindow.Show();
+        window.Activate();
+        SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(nint hwnd);
+
+    // Register lazy actions only. No I/O or hardware discovery during shell construction.
+    static partial void AddBoardBenefits(ref IBoardBenefitSource? source);
+    static partial void AddBoardSetup(IBoardBenefitSource? source, ref IBoardSetup? setup, ref Func<DaemonServiceState>? state);
+    static partial void AddImages(Func<nint> owner, ref IDeviceAssetActions? actions);
+    static partial void AddPackImporter(Func<nint> owner, ref IProtocolPackImporter? importer);
+
+    async void OpenDesk(LaunchMode mode, string? screenshot = null, bool minimized = false)
+    {
+        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UniHub");
+        persistence = screenshot == null ? new StatePersistence(mode == LaunchMode.Mock ? Path.Combine(directory, "Mock") : directory) : null;
+        WindowTheme.Select(Option("theme") ?? persistence?.Load().State.Theme ?? ThemeIds.Light);
+        var client = new DeskClient(mode, persistence, screenshot != null);
+        var firmware = mode.Desk() == null ? null : FirmwareUpdateCoordinator.TryCreate(client,
+            HardwareInventory.Identify, FirmwareTools.Create(mode == LaunchMode.Mock), simulate: mode == LaunchMode.Mock);
+        nint hwnd = 0;
+        IBoardSetup? setup = null;
+        IDeviceAssetActions? images = null;
+        IProtocolPackImporter? importer = null;
+        if (screenshot == null && mode is LaunchMode.Control or LaunchMode.ReadOnly)
+        {
+            IBoardBenefitSource? benefits = null;
+            Func<DaemonServiceState>? service = null;
+            AddBoardBenefits(ref benefits);
+            AddBoardSetup(benefits, ref setup, ref service);
+            client.ReadServiceState = service;
+            AddImages(() => hwnd, ref images);
+            AddPackImporter(() => hwnd, ref importer);
+        }
+        var window = main = new MainWindow(client, mode.Desk(), client.Mismatch, ToggleBattery, firmware,
+            setup, images, importer);
+        hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        HardwareLease? lease = null;
+        client.Busy = () => window.Busy;
+        window.ThemeToggle += ChangeTheme;
+        window.LanguageChanged += () => tray?.RefreshLanguage();
+        window.SnapshotChanged += snapshot => floating?.UpdateSnapshot(snapshot);
+        window.RestoreRequested += Restore;
+        window.LeaveApproved += next =>
+        {
+            lease?.Dispose();
+            tray?.Dispose();
+            tray = null;
+            floating?.Close();
+            if (next != null && screenshot == null)
+                OpenDesk(LaunchOptions.FromDesk(next.Value), minimized: !window.AppWindow.IsVisible ||
+                    window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized });
+        };
+        window.Closed += (_, _) => { if (main == window) Cleanup(); };
+        WindowTheme.Apply(window);
+        try { window.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "assets", "brand", "axis.ico")); }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Using embedded window icon: {0}", ex.Message); }
+        if (screenshot == null)
+        {
+            try { tray = new TrayIcon(hwnd, Restore, window.ToggleBattery, window.RequestClose); }
+            catch (InvalidOperationException e) { System.Diagnostics.Trace.TraceError(e.Message); }
+        }
+        else window.Content.IsHitTestVisible = false;
+        if (tray == null || !minimized) window.Activate();
+
+        // No probe, diagnostics or device handle before the shell and the machine lease.
+        if (mode is LaunchMode.Control or LaunchMode.ReadOnly)
+        {
+            lease = new HardwareLease(active =>
+            {
+                if (!active) client.Revoke();
+                window.DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (main != window || exiting) return;
+                    if (screenshot != null)
+                    {
+                        if (!active) { Environment.ExitCode = 1; window.RequestClose(); }
+                        return;
+                    }
+                    if (active) window.ResumeSession();
+                    else window.PauseAfterLeave(() =>
+                    {
+                        lease?.Release();
+                        floating?.Close();
+                    }, inactive: true);
+                });
+            });
+            client.Ownership = lease.Acquire(hwnd);
+            if (!client.Ownership.Owned)
+            {
+                window.Paused(client.Ownership);
+                if (screenshot != null) { Environment.ExitCode = 1; window.RequestClose(); }
+                return;
+            }
+        }
+
+        try
+        {
+            var first = await client.StartAsync();
+            if (exiting || main != window || client.Stopped) return;
+            window.Present(first.Baseline, first.Snapshot, Option("page"), first.Device);
+            if (mode is LaunchMode.Control or LaunchMode.ReadOnly && Environment.GetEnvironmentVariable("UNIHUB_LIVE_SUMMARY") == "1")
+                await WriteLiveSummary(first.Baseline);
+            if (screenshot == null || main != window || exiting) return;
+            if (mode == LaunchMode.Mock && Option("press") == "active") window.ShowPressSample();
+            await Capture.SaveAsync(window, screenshot, int.TryParse(Option("scroll"), out var y) ? y : 0);
+        }
+        catch (Exception e)
+        {
+            if (exiting || main != window || client.Stopped) return;
+            System.Diagnostics.Trace.TraceError("Opening desk: {0}", e.Message);
+            if (screenshot != null) { Console.Error.WriteLine(e); Environment.ExitCode = 1; }
+            else window.PauseAfterLeave(() => lease?.Dispose(), inactive: false);
+        }
+        finally
+        {
+            if (screenshot != null && !exiting && main == window) window.RequestClose();
+        }
+    }
+
+    // One lifetime per desk, including the first read. The frozen capture view still
+    // shuts down its real owner. Mock and daemon views have no local hardware to release.
+    private sealed class DeskClient(LaunchMode mode, StatePersistence? store, bool capture) : ISafeShutdownHubClient
+    {
+        private IHubIpcClient? inner;
+        private HubSnapshot? frozen;
+        private DeckListener? deck;
+        private Task? startup;
+        private readonly CancellationTokenSource stop = new();
+        public bool Stopped => stop.IsCancellationRequested;
+        public Func<DaemonServiceState>? ReadServiceState { get; set; }
+        public Func<bool>? Busy { get; set; }
+        public HardwareOwnershipState? Ownership { get; set; } = mode == LaunchMode.Mock ? new(false, false, false, true) : null;
+        public void Revoke() => stop.Cancel();
+
+        public void Mismatch(string device, CapabilityId capability, byte? code)
+        {
+            if (inner is MockHubClient sandbox) sandbox.Simulation.FailNextReadback(device, capability, code);
+        }
+
+        public Task<(HubSnapshot Baseline, HubSnapshot Snapshot, string? Device)> StartAsync()
+        {
+            var task = Task.Run(InitializeAsync);
+            startup = task;
+            return task;
+        }
+
+        private async Task<(HubSnapshot, HubSnapshot, string?)> InitializeAsync()
+        {
+            var token = stop.Token;
+            token.ThrowIfCancellationRequested();
+            if (mode == LaunchMode.Mock) inner = new MockHubClient();
+            else if (mode == LaunchMode.Daemon) inner = new DaemonViewClient(new NamedPipeHubClient());
+            else if (mode == LaunchMode.DaemonDev) inner = new DaemonViewClient(NamedPipeHubClient.ForConsole());
+            else
+            {
+                if (Ownership?.Owned != true) throw new InvalidOperationException("Hardware lease required.");
+                var diagnostics = PeripheralReads.Diagnostics();
+                token.ThrowIfCancellationRequested();
+                var desktop = new DesktopSession(!capture) { ReadServiceState = ReadServiceState };
+                deck = new DeckListener();
+                var protocols = new ProtocolDiagnostics(new(), HardwareInventory.Scan);
+                var local = LiveAdapters.CreateControlled(Option("wol-mac"), store, Option("tv-ip"), desktop, deck, protocols);
+                inner = local;
+                inner = new UnifiedLiveHubClient(local, mode == LaunchMode.ReadOnly, DaemonViewClient.ForLiveControl(),
+                    diagnostics, protocols, desktop, new DeviceAppearance(new(), new ColorwayStore(), HardwareInventory.Identify));
+                if (!capture) deck.Client = this;
+            }
+            token.ThrowIfCancellationRequested();
+            var baseline = await PullAsync(token);
+            var device = Option("device");
+            if (device == "monitor") device = baseline.Devices.Values.FirstOrDefault(d => d.Find<DisplayDdc>() != null)?.Id;
+            if (capture && mode == LaunchMode.Control && Option("page")?.Split(':')[0] == "focus" &&
+                device != null && baseline.Devices.TryGetValue(device, out var keyboard) &&
+                keyboard.Connected && keyboard.Handle == HandleState.Acquired && keyboard.Find<KeyboardMatrix>() is { Keys.IsEmpty: true })
+                baseline = (await ExecuteAsync(new Write(device, new RefreshKeyboardMatrix()), token)).State;
+            var sandbox = inner as MockHubClient;
+            if (sandbox != null && Option("demo") == "true")
+            {
+                foreach (var d in baseline.Devices.Values)
+                {
+                    if (d.Find<Dpi>() is { } dpi && dpi.Stages.Contains(1600))
+                        await sandbox.ExecuteAsync(new Write(d.Id, new SetDpi(dpi.Stages, dpi.Stages.IndexOf(1600))));
+                    if (d.Find<RapidTrigger>()?.Settings is { } rt)
+                        await sandbox.ExecuteAsync(new Write(d.Id, new ApplyTrigger(rt with
+                        { Enabled = true, Default = rt.Default with { Actuation = 0.15m } })));
+                    if (d.Find<Eq>() is { } eq && eq.Presets.TryGetValue("脚步", out var bands))
+                        await sandbox.ExecuteAsync(new Write(d.Id, new SetEq(bands)));
+                    if (d.Find<GameAudio>()?.Presets.FirstOrDefault(p => p.Preset == EqPreset.Fps1) is { } profile)
+                        await sandbox.ExecuteAsync(new Write(d.Id, new SetEqProfile(profile)));
+                }
+            }
+            if (capture && sandbox == null) frozen = baseline;
+            return (baseline, sandbox == null ? baseline : await PullAsync(token), device);
+        }
+
+        private HubSnapshot Stamp(HubSnapshot state) => state.Live == null || Ownership == null ? state :
+            state with { Live = state.Live with { Ownership = Ownership } };
+
+        public async ValueTask<HubSnapshot> PullAsync(CancellationToken cancellationToken = default)
+        {
+            ObjectDisposedException.ThrowIf(Stopped, this);
+            return frozen ?? Stamp(await inner!.PullAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        public async ValueTask<Reply> ExecuteAsync(HubCommand command, CancellationToken cancellationToken = default)
+        {
+            ObjectDisposedException.ThrowIf(Stopped, this);
+            if (frozen != null) return new(Outcome.Locked, frozen, []);
+            var reply = await inner!.ExecuteAsync(command, cancellationToken).ConfigureAwait(false);
+            return reply with { State = Stamp(reply.State) };
+        }
+
+        public async Task<SafeLeaveResult> PrepareLeaveAsync(CancellationToken ct = default)
+        {
+            if (deck != null) deck.Client = null;
+            var until = Environment.TickCount64 + 5000;
+            // Give queued UI commands time to settle before closing admission. A
+            // revoked session has already stopped admitting new commands.
+            while (!Stopped && Busy?.Invoke() == true && Environment.TickCount64 < until) await Task.Delay(40, ct);
+            if (!Stopped && Busy?.Invoke() == true) return StartupLabels.Pending();
+            Revoke();
+            if (startup is { IsCompleted: false } task)
+            {
+                await Task.WhenAny(task, Task.Delay(5000, ct));
+                if (!task.IsCompleted) return StartupLabels.Pending();
+            }
+            if (inner is ISafeShutdownHubClient safe) return await safe.PrepareLeaveAsync(ct);
+            (inner as IDisposable)?.Dispose();
+            inner = null;
+            return new(true, null, []);
         }
     }
 
@@ -142,13 +319,6 @@ public partial class App : Application
         catch (IOException) { /* A closed output stream must not prevent window activation. */ }
     }
 
-    private sealed class FrozenView(HubSnapshot snapshot) : IHubIpcClient
-    {
-        public ValueTask<HubSnapshot> PullAsync(CancellationToken cancellationToken = default) => new(snapshot);
-        public ValueTask<Reply> ExecuteAsync(HubCommand command, CancellationToken cancellationToken = default)
-            => new(new Reply(Outcome.Locked, snapshot, []));
-    }
-
     void ChangeTheme()
     {
         if (exiting || persistence == null) return;
@@ -171,6 +341,7 @@ public partial class App : Application
     {
         if (exiting) return;
         exiting = true;
+        instance?.Dispose();
         tray?.Dispose();
         floating?.Close();
     }
@@ -179,6 +350,7 @@ public partial class App : Application
     {
         if (exiting || persistence == null) return;
         if (floating != null) { floating.Close(); return; }
+        var store = persistence;
         var hud = floating = new FloatingBatteryWindow(snapshot);
         WindowTheme.Apply(hud);
         var window = hud.AppWindow;
@@ -193,7 +365,7 @@ public partial class App : Application
         var save = hud.DispatcherQueue.CreateTimer();
         save.Interval = TimeSpan.FromMilliseconds(350);
         save.IsRepeating = false;
-        void Save() => persistence.TrySavePosition(new(last.X, last.Y));
+        void Save() => store.TrySavePosition(new(last.X, last.Y));
         save.Tick += (_, _) => Save();
         window.Changed += (_, change) =>
         {

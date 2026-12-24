@@ -18,6 +18,7 @@ public sealed class FirmwareDownloader : IFirmwareDownloader
 {
     private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
     private readonly HttpClient http;
+    private readonly FirmwareCatalog.DownloadPolicy policy;
     private readonly IFirmwareSignatureVerifier verifier;
     private readonly string directory;
     private readonly Func<string, bool, bool> open;
@@ -27,9 +28,14 @@ public sealed class FirmwareDownloader : IFirmwareDownloader
         : this(Client, verifier, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             "Downloads", "UniHub-Firmware"), open) { }
 
+    // Setup can stage verified bytes, but only the protected helper can install them.
+    internal static FirmwareDownloader ForSetup(IFirmwareSignatureVerifier verifier, string directory,
+        FirmwareCatalog.DownloadPolicy policy) => new(Client, verifier, directory, (_, _) => false, policy);
+
     internal FirmwareDownloader(HttpClient http, IFirmwareSignatureVerifier verifier, string directory,
-        Func<string, bool, bool> open)
+        Func<string, bool, bool> open, FirmwareCatalog.DownloadPolicy? policy = null)
     {
+        this.policy = policy ?? FirmwareCatalog.OfficialPolicy;
         this.http = http;
         this.verifier = verifier;
         this.directory = directory;
@@ -56,7 +62,7 @@ public sealed class FirmwareDownloader : IFirmwareDownloader
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var uri = FirmwareCatalog.ValidateDownload(tool);
+            var uri = policy.ValidateDownload(tool);
             var path = Target(tool);
             Directory.CreateDirectory(directory);
             result = await FetchAsync(uri, path, tool, progress, cancellationToken).ConfigureAwait(false);
@@ -135,7 +141,7 @@ public sealed class FirmwareDownloader : IFirmwareDownloader
     {
         for (var hops = 0; ; hops++)
         {
-            if (!FirmwareCatalog.AllowedDownloadUri(uri, tool)) throw new Rejected("RedirectBlocked");
+            if (!policy.AllowedDownloadUri(uri, tool)) throw new Rejected("RedirectBlocked");
             var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.OK) return response;
             using (response)
@@ -220,7 +226,7 @@ public sealed class FirmwareDownloader : IFirmwareDownloader
     // The session, not the UI, supplies the result. Hold a read lock through the explicit host action.
     public async Task<bool> OpenAsync(FirmwareDirectDownload tool, FirmwareDownloadResult result, bool launch)
     {
-        FirmwareCatalog.ValidateDownload(tool);
+        policy.ValidateDownload(tool);
         var path = Target(tool);
         if (!result.Success || result.LocalPath != path || launch && !tool.CanLaunch) return false;
         await using var file = File.OpenRead(path);

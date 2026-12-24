@@ -9,17 +9,20 @@ public sealed class Driver : IDisposable
 {
     private readonly IReports reports;
     private readonly Func<byte, CapabilityId, bool>? authorize;
+    private readonly Func<bool>? readGuard;
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly CancellationTokenSource lifetime = new();
     private readonly Dictionary<byte, Snapshot> current = [];
     private readonly Dictionary<(byte, CapabilityId), string> faults = [];
     private int software = Random.Shared.Next(8, 16);
 
-    internal Driver(Link link, IReports reports, Func<byte, CapabilityId, bool>? authorize = null)
+    internal Driver(Link link, IReports reports, Func<byte, CapabilityId, bool>? authorize = null,
+        Func<bool>? readGuard = null)
     {
         Link = link;
         this.reports = reports;
-        this.authorize = authorize;
+        this.authorize = readGuard == null ? authorize : null;
+        this.readGuard = readGuard;
     }
 
     public Link Link { get; }
@@ -51,9 +54,9 @@ public sealed class Driver : IDisposable
             ObjectDisposedException.ThrowIf(Released, this);
             current.Remove(slot);
             var request = ForSlot(slot, token);
-            var state = await Probe.DiscoverAsync(request, slot);
+            var state = await Probe.DiscoverAsync(request, slot, readGuard != null);
             if (state.Presence != Presence.Awake) return state;
-            state = state with { Power = await ReadPowerAsync(request, state) };
+            state = state with { Power = await ReadPowerAsync(request, state, readGuard != null) };
             if (state.Features.TryGetValue(Codec.Dpi, out byte dpi))
             {
                 try
@@ -64,7 +67,7 @@ public sealed class Driver : IDisposable
                         sensors.Add(await ReadSensorAsync(request, dpi, (byte)i));
                     state = state with { Sensors = sensors.ToImmutable() };
                 }
-                catch (Exception ex) when (Unavailable(ex))
+                catch (Exception ex) when (readGuard == null && Unavailable(ex))
                 {
                     state = state with { Unavailable = state.Unavailable.Add(CapabilityId.Dpi) };
                 }
@@ -72,7 +75,7 @@ public sealed class Driver : IDisposable
             if (state.Features.TryGetValue(state.RateFeature, out byte rate))
             {
                 try { state = state with { Polling = await ReadRateAsync(request, state.RateFeature, rate) }; }
-                catch (Exception ex) when (Unavailable(ex))
+                catch (Exception ex) when (readGuard == null && Unavailable(ex))
                 {
                     state = state with { Unavailable = state.Unavailable.Add(CapabilityId.PollingRate) };
                 }
@@ -94,7 +97,7 @@ public sealed class Driver : IDisposable
     private static bool Unavailable(Exception ex) => ex is InvalidDataException or
         ProtocolException { Error: Error.Unsupported or Error.InvalidFunction };
 
-    private static async Task<Power?> ReadPowerAsync(Request request, Snapshot state)
+    private static async Task<Power?> ReadPowerAsync(Request request, Snapshot state, bool strict)
     {
         foreach (ushort feature in new ushort[] { Codec.Unified, Codec.Status, Codec.Voltage })
         {
@@ -106,7 +109,7 @@ public sealed class Driver : IDisposable
                     ? Codec.Battery(feature, await request(index, 1, []), (first[1] & 2) != 0)
                     : Codec.Battery(feature, first);
             }
-            catch (ProtocolException ex) when (ex.Error is Error.Unsupported or Error.InvalidFunction)
+            catch (ProtocolException ex) when (!strict && ex.Error is (Error.Unsupported or Error.InvalidFunction))
             {
                 // Try the next advertised battery feature. Never estimate percent from voltage.
             }
@@ -254,15 +257,19 @@ public sealed class Driver : IDisposable
         try
         {
             timeout.Token.ThrowIfCancellationRequested();
+            if (readGuard?.Invoke() == false) throw new OperationCanceledException("HID++ access revoked.");
+            timeout.Token.ThrowIfCancellationRequested();
             await reports.SendAsync(request, timeout.Token);
             while (true)
             {
                 timeout.Token.ThrowIfCancellationRequested();
                 var input = await reports.ReceiveAsync(timeout.Token);
+                timeout.Token.ThrowIfCancellationRequested();
                 if (Codec.Decode(request, input) is byte[] payload) return payload;
+                if (readGuard != null) throw new InvalidDataException("Unexpected HID++ reply.");
             }
         }
-        catch (OperationCanceledException) when (!Released && !token.IsCancellationRequested)
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !Released && !token.IsCancellationRequested)
         {
             throw new TimeoutException("HID++ request timed out.");
         }

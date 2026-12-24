@@ -11,11 +11,10 @@ internal interface IReports : IDisposable
 }
 
 // Windows exposes the two report sizes as separate top-level collections on many receivers.
-// Keep a read pending on the other collection, since a short request can have a long reply.
+// A short request can have a long reply, so listen on both for this request only.
 internal sealed class WindowsReports : IReports
 {
     private readonly FileStream? shortPipe, longPipe;
-    private Task<byte[]>? shortRead, longRead;
 
     internal WindowsReports(ushort product, FileStream? shortPipe, FileStream? longPipe)
     {
@@ -31,27 +30,36 @@ internal sealed class WindowsReports : IReports
     public ValueTask SendAsync(byte[] report, CancellationToken token) =>
         (shortPipe ?? longPipe!).WriteAsync(report.AsMemory(), token);
 
-    public async ValueTask<byte[]> ReceiveAsync(CancellationToken token)
+    public ValueTask<byte[]> ReceiveAsync(CancellationToken token) => ReceiveAsync(shortPipe, longPipe, token);
+
+    internal static async ValueTask<byte[]> ReceiveAsync(Stream? shortPipe, Stream? longPipe, CancellationToken token)
     {
-        if (shortPipe != null) shortRead ??= ReadAsync(shortPipe, 7);
-        if (longPipe != null) longRead ??= ReadAsync(longPipe, 20);
-        var next = shortRead == null ? longRead! : longRead == null ? shortRead :
-            await Task.WhenAny(shortRead, longRead).WaitAsync(token).ConfigureAwait(false);
-        try { return await next.WaitAsync(token).ConfigureAwait(false); }
+        if (shortPipe == null) return await ReadAsync(longPipe!, 20, token).ConfigureAwait(false);
+        if (longPipe == null) return await ReadAsync(shortPipe, 7, token).ConfigureAwait(false);
+
+        // No read may survive this exchange. In particular WaitAsync alone would
+        // leave a pending native read consuming the next exchange's response.
+        using var reads = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var first = ReadAsync(shortPipe, 7, reads.Token);
+        var second = ReadAsync(longPipe, 20, reads.Token);
+        var next = await Task.WhenAny(first, second).ConfigureAwait(false);
+        reads.Cancel();
+        try { return await next.ConfigureAwait(false); }
         finally
         {
-            if (next.IsCompleted)
+            try
             {
-                if (next == shortRead) shortRead = null;
-                else longRead = null;
+                await (next == first ? second : first).ConfigureAwait(false);
+                throw new IOException("Ambiguous simultaneous HID++ replies.");
             }
+            catch (OperationCanceledException) when (reads.IsCancellationRequested) { }
         }
     }
 
-    private static async Task<byte[]> ReadAsync(FileStream stream, int length)
+    private static async Task<byte[]> ReadAsync(Stream stream, int length, CancellationToken token)
     {
         byte[] data = new byte[length];
-        if (await stream.ReadAsync(data.AsMemory()).ConfigureAwait(false) != length)
+        if (await stream.ReadAsync(data.AsMemory(), token).ConfigureAwait(false) != length)
             throw new EndOfStreamException("HID++ collection disconnected.");
         return data;
     }

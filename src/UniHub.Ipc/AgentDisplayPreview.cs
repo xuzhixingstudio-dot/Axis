@@ -26,7 +26,7 @@ public sealed class AgentDisplayPreview(IDisplayPreview local) : IDisplayPreview
     private bool remote, failed;
     private DateTimeOffset? deadline;
     internal Func<PreviewRequest, PreviewReply?> Exchange { get; init; } = Send;
-    internal string? Warning { get; private set; }
+    public string? Warning { get; private set; }
 
     private static PreviewReply? Send(PreviewRequest request)
     {
@@ -63,7 +63,16 @@ public sealed class AgentDisplayPreview(IDisplayPreview local) : IDisplayPreview
     private bool Request(PreviewAction action, Layout? layout = null)
     {
         var response = Exchange(new(owner, action, layout)) ?? throw new IOException("SessionAgent 失联");
-        failed = response.Failed;
+        // A refusal is not evidence that an earlier transaction has ended. Keep
+        // routing retries to the original agent, including after a lost Begin reply.
+        if (!response.Accepted && action != PreviewAction.Begin)
+        {
+            failed = true;
+            deadline = response.Deadline;
+            remote = true;
+            return false;
+        }
+        failed = response.Failed || action == PreviewAction.Begin && response.Accepted && response.Deadline == null;
         deadline = response.Deadline;
         remote = deadline.HasValue || failed;
         return response.Accepted;
@@ -81,7 +90,7 @@ public sealed class AgentDisplayPreview(IDisplayPreview local) : IDisplayPreview
         remote = true;
         try
         {
-            if (!Request(PreviewAction.Begin, layout)) throw new IOException("SessionAgent 拒绝显示预览");
+            if (!Request(PreviewAction.Begin, layout) || failed || deadline == null) throw new IOException("SessionAgent 拒绝显示预览");
         }
         catch
         {
@@ -90,11 +99,11 @@ public sealed class AgentDisplayPreview(IDisplayPreview local) : IDisplayPreview
         }
     }
 
-    public bool Confirm() => remote ? Request(PreviewAction.Confirm) : local.Confirm();
+    public bool Confirm() => remote ? Request(PreviewAction.Confirm) && !remote : local.Confirm();
     public void Rollback()
     {
         if (!remote) local.Rollback();
-        else if (!Request(PreviewAction.Restore) || failed) throw new IOException("SessionAgent 回滚未确认");
+        else if (!Request(PreviewAction.Restore) || remote) throw new IOException("SessionAgent 回滚未确认");
     }
 
     public void Dispose()

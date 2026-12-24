@@ -6,6 +6,28 @@ internal enum Accessory { Other, Lighting, Keys, Cooler, Panel }
 
 internal static class UiPolicy
 {
+    internal static bool TelemetryOnlyGpu(Device d) => d.Category == DeviceCategory.Gpu &&
+        d.Find<Telemetry>() != null && d.Find<FanCurve>() == null && d.Find<GpuPowerLimit>() == null;
+
+    // Select from one device at a time. Relative power and board watts are distinct readings.
+    internal static Metric? Temperature(Device? d) => d?.Category switch
+    {
+        DeviceCategory.Gpu => MetricFor(d, "core", "temperature"),
+        DeviceCategory.System => MetricFor(d, "cpu.tctl", "tctl"),
+        _ => null
+    };
+
+    internal static Metric? PowerReading(Device? d) => d?.Category switch
+    {
+        DeviceCategory.Gpu => MetricFor(d, "board", "powerPercent"),
+        DeviceCategory.System => MetricFor(d, "cpu.power", "package"),
+        _ => null
+    };
+
+    static Metric? MetricFor(Device d, string preferred, string fallback) =>
+        d.Find<Telemetry>() is { } t ? t.Metrics.FirstOrDefault(m => m.Key == preferred)
+            ?? t.Metrics.FirstOrDefault(m => m.Key == fallback) : null;
+
     internal static string TelemetryText(Metric metric) => metric.Status is { Length: > 0 } status
         ? Loc.Reported(status) : $"{metric.Value.ToString("F" + metric.Decimals)} {metric.Unit}".TrimEnd();
 
@@ -59,16 +81,8 @@ internal static class UiPolicy
             ? Accessory.Cooler : Accessory.Panel;
     }
 
-    internal static bool NeedsSetup(HubSnapshot snapshot, bool dismissed)
-    {
-        if (dismissed || snapshot.Live is not { Unified: true } live) return false;
-        if (!live.DaemonConnected) return true;
-        static bool Missing(string source) => source.Split('·', StringSplitOptions.TrimEntries)
-            .Any(part => part is "ElevationRequired" or "PawnIoNotRunning" or "PawnIOUnavailable" or "PawnIoReadUnavailable");
-        return live.Unavailable.Any(Missing) || !snapshot.Devices.Values.Any(d => d.Category == DeviceCategory.System
-            && d.Connected && d.Find<Telemetry>() is { } t && !Missing(t.Source)
-            && t.Metrics.Any(m => m.Key is "cpu.tctl" or "tctl" or "cpu.power" or "package" or "vrm" or "pch" || m.Key.StartsWith("fan.", StringComparison.Ordinal)));
-    }
+    // Optional sensors and service availability belong in diagnostics, never a setup prompt.
+    internal static bool NeedsSetup(HubSnapshot snapshot, bool dismissed) => false;
 
     internal static string Conflicts(Device d, HubSnapshot snapshot)
     {
@@ -89,5 +103,93 @@ internal static class UiPolicy
         int family = inventory.Length - exact - unknown;
         return new([new("mock.devices", false, inventory.Length, exact), new("mock.capabilities", true,
             inventory.SelectMany(d => d.Capabilities.Keys).Distinct().Count(), family)], [], exact, family, unknown, false);
+    }
+}
+
+// Kept with the other portable rules: the test project links UiPolicy.cs without loading WinUI.
+internal sealed record FirstScreenPolicy(Device[] Primary, Device[] Discovered, Device[] Other, bool AddTv)
+{
+    // The simulator has a working TV but intentionally stores no network address.
+    internal static bool HiddenTv(HubSnapshot state, Device d) => d.Find<DisplayNetworkControl>() is { } tv &&
+        (!d.Connected || tv.NeedsPairing || string.IsNullOrWhiteSpace(tv.Ip) &&
+            (state.Live != null || tv.Input == null && tv.Volume == null));
+
+    internal static bool IdentificationOnly(Device d) => d.Connected && d.Handle == HandleState.Acquired &&
+        d.HeadsetConnected != false && d.Capabilities.Values.All(s => s.Value is HidSummary);
+
+    internal static string Name(Device d)
+    {
+        if (!string.IsNullOrWhiteSpace(d.FriendlyName)) return Loc.DeviceLabel(d.FriendlyName.Trim());
+        if (!IdentificationOnly(d) || !System.Text.RegularExpressions.Regex.IsMatch(d.Model, @"[\da-fA-F]{4}:[\da-fA-F]{4}$"))
+            return Loc.Reported(d.Model);
+        return d.Category switch
+        {
+            DeviceCategory.Pointer => Loc.Mouse.Text,
+            DeviceCategory.Keyboard => Loc.KeyboardRail.Text,
+            _ => Loc.DesktopAccessory.Text
+        };
+    }
+
+    internal static bool ValidDpi(Dpi dpi) =>
+        !dpi.Stages.IsDefaultOrEmpty && dpi.ActiveIndex >= 0 && dpi.ActiveIndex < dpi.Stages.Length;
+
+    static bool Usable(Slot slot, bool write)
+    {
+        if (slot.Health != Health.Healthy || slot.Value is HidSummary) return false;
+        if (write && (slot.Access != Access.ReadWrite || slot.Tier > 1 && slot.Value is not (FanCurve or GpuPowerLimit))) return false;
+        return slot.Value switch
+        {
+            DisplayDdc dd => dd.Items.Values.Any(v => v.Health == Health.Healthy && (!write || v.Access == Access.ReadWrite)),
+            Telemetry t => !t.Metrics.IsDefaultOrEmpty,
+            AudioRouting a => a.Endpoints.Values.Any(e => !e.ReadbackFailed),
+            Dpi dpi => ValidDpi(dpi),
+            _ => true
+        };
+    }
+
+    internal static bool CanAdjust(HubSnapshot state, Device d, CapabilityId id) =>
+        d.CanControlNow && state.Live?.ReadOnly != true && !state.GlobalMaintenance && !state.MaintenanceVendors.Contains(d.VendorKey)
+        && !UiPolicy.SleepingPointer(d) && d.Capabilities.TryGetValue(id, out var slot) && Usable(slot, true);
+
+    internal static bool CanView(HubSnapshot state, Device d) => d.CanReadNow && !UiPolicy.SleepingPointer(d) &&
+        d.Capabilities.Values.Any(s => Usable(s, false) && !(s.Value is Telemetry && state.Live?.StaleSince != null));
+
+    internal static FirstScreenPolicy Create(HubSnapshot state)
+    {
+        var devices = state.Devices.Values.Where(d => d.Category != DeviceCategory.Session).ToArray();
+        var visible = devices.Where(d => !HiddenTv(state, d)).OrderBy(d => d.Category).ThenBy(d => d.Id, StringComparer.Ordinal).ToArray();
+        var ready = visible.Where(d => CanView(state, d))
+            .OrderByDescending(d => d.Capabilities.Keys.Any(id => CanAdjust(state, d, id))).ToArray();
+        // Never infer physical identity from a vendor, a translated name or two equal model numbers.
+        static (bool Grouped, string Key) Key(Device d) =>
+            string.IsNullOrWhiteSpace(d.PhysicalGroupKey) ? (false, d.Id) : (true, d.PhysicalGroupKey);
+        var primary = ready.DistinctBy(Key).ToArray();
+        var groups = primary.Select(Key).ToHashSet();
+        var discovered = visible.Where(d => IdentificationOnly(d) && !groups.Contains(Key(d))).DistinctBy(Key).ToArray();
+        // Keep alternate interfaces and released devices reachable for manual recovery.
+        var other = visible.Where(d => !IdentificationOnly(d) && !primary.Contains(d)).ToArray();
+        return new(primary, discovered, other, devices.Length != visible.Length);
+    }
+
+    internal static string Select(HubSnapshot state, string? requested = null)
+    {
+        if (requested != null && state.Devices.TryGetValue(requested, out var d) && d.Category != DeviceCategory.Session &&
+            !HiddenTv(state, d) && !IdentificationOnly(d)) return d.Id;
+        return Create(state).Primary.FirstOrDefault()?.Id ?? "";
+    }
+
+    internal static string Readiness(HubSnapshot state, bool volume, bool brightness, bool readOnly)
+    {
+        if (readOnly || state.Live?.ReadOnly == true) return Loc.ViewingOnly.Text;
+        if (state.Live == null) return Loc.TrySimulation.Text;
+        if (state.GlobalMaintenance) return Loc.AllDevicesUnderMaintenance.Text;
+        if (volume || brightness)
+            return Loc.ReadyToAdjust.Format(volume && brightness ? Loc.VolumeAndBrightness.Text :
+                volume ? Loc.Volume.Text : Loc.DesktopBrightnessLabel.Text);
+        var screen = Create(state);
+        if (screen.Primary.Any(d => d.Capabilities.Keys.Any(id => id is not (CapabilityId.DisplayDdc or CapabilityId.AudioRouting)
+            && CanAdjust(state, d, id)))) return Loc.ReadySettings.Text;
+        if (screen.Primary.Length > 0) return Loc.ReadyReadings.Text;
+        return screen.Discovered.Length > 0 ? Loc.DiscoveryHint.Text : Loc.WaitingForHardware.Text;
     }
 }

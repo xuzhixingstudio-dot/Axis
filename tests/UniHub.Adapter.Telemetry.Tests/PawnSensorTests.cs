@@ -117,16 +117,26 @@ public class PawnSensorTests
         Assert.Equal(2m, sampler.Sample(11 << 8, 2048, second * 42));
     }
 
+    private const string Granite = "AMD Ryzen 9 9950X3D 16-Core Processor";
+    private static CpuProfile? GraniteProfile(int signature) => CpuProfile.Match(new("Other", "Desktop"), Granite,
+        new("AuthenticAMD", signature, Granite, 0, true, false));
+
     [Fact]
-    public void UnsupportedProcessorNeverOpensAmdModule() => Assert.Empty(PawnSensors.ReadCpu("Other CPU"));
+    public void UnsupportedProcessorNeverOpensAmdModule()
+    {
+        var sample = new Sample(Elevated: true, PawnIoRunning: true);
+        var platform = new PlatformIdentity(new("Other", "Desktop"), "Other CPU",
+            new("AuthenticAMD", 0x00B40F40, "Other CPU", 0, true, false));
+        Assert.Same(sample, Probe.ReadApprovedCpu(sample, platform, _ => throw new InvalidOperationException()));
+    }
 
     [Fact]
     public void GraniteRidgeReadsOnlyTctlAndTwoCcdRegisters()
     {
-        Assert.True(PawnSensors.IsGraniteRidge(0x00B40F40));
-        Assert.True(PawnSensors.IsGraniteRidge(0x00B40F4F));
-        Assert.False(PawnSensors.IsGraniteRidge(0x00A60F12));
-        Assert.False(PawnSensors.IsGraniteRidge(0x00B40F50));
+        Assert.NotNull(GraniteProfile(0x00B40F40));
+        Assert.NotNull(GraniteProfile(0x00B40F4F));
+        Assert.Null(GraniteProfile(0x00A60F12));
+        Assert.Null(GraniteProfile(0x00B40F50));
         List<uint> addresses = [];
         Sensor[] sensors = PawnSensors.ReadTemperatures(address =>
         {
@@ -138,7 +148,7 @@ public class PawnSensorTests
                 0x59B0C => 0x800 | 913,
                 _ => throw new InvalidOperationException()
             };
-        });
+        }, GraniteProfile(0x00B40F40)!);
         Assert.Equal([0x59800u, 0x59B08u, 0x59B0Cu], addresses);
         var slot = Codec.Decode(new(Elevated: true, PawnIoRunning: true, Sensors: sensors));
         Assert.Equal(Access.Read, slot.Access);
@@ -158,7 +168,7 @@ public class PawnSensorTests
     public void InvalidCcdDoesNotProduceAPhantomReading(uint raw)
     {
         var sensors = PawnSensors.ReadTemperatures(address => address == 0x59B0C ? 0x800u | 840u :
-            address == 0x59B08 ? raw : 0);
+            address == 0x59B08 ? raw : 0, GraniteProfile(0x00B40F40)!);
         Assert.Equal("CCD2 (Tdie)", Assert.Single(sensors).Name);
     }
 
@@ -246,7 +256,7 @@ public class PawnSensorTests
         var lhm = metadata.TypeReferences.Where(h =>
             metadata.GetString(metadata.GetTypeReference(h).Namespace).StartsWith("LibreHardwareMonitor", StringComparison.Ordinal))
             .ToDictionary(h => metadata.GetString(metadata.GetTypeReference(h).Name));
-        Assert.Equal(["AmdFamily17", "PawnIo"], lhm.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["AmdFamily17", "IntelMsr", "PawnIo"], lhm.Keys.Order(StringComparer.Ordinal));
         Assert.All(lhm.Values, h => Assert.Equal("LibreHardwareMonitor.PawnIo",
             metadata.GetString(metadata.GetTypeReference(h).Namespace)));
         IEnumerable<string> Calls(string type) => metadata.MemberReferences.Select(metadata.GetMemberReference)
@@ -254,6 +264,7 @@ public class PawnSensorTests
             .Select(r => metadata.GetString(r.Name) + ":" + Convert.ToHexString(metadata.GetBlobBytes(r.Signature)))
             .Order(StringComparer.Ordinal);
         Assert.Equal([".ctor:200001", "Close:200001", "ReadMsr:2003020910091009", "ReadSmn:20010909"], Calls("AmdFamily17"));
+        Assert.Equal([".ctor:200001", "Close:200001", "ReadMsr:2003020910091009"], Calls("IntelMsr"));
         Assert.Collection(Calls("PawnIo"),
             c => Assert.Equal("Close:200001", c),
             c => Assert.Equal("ExecuteHr:2006080E1D0A091D0A091009", c),

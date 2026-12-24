@@ -7,6 +7,7 @@ public interface IDesktopSession
 {
     ImmutableArray<GameRule> ReadRules();
     string? Error { get; }
+    DaemonServiceState ServiceState => DaemonServiceState.Unknown;
     Outcome Edit(EditGameRule edit);
     string? ForegroundScene();
     string? ForegroundProcess() => null;
@@ -28,6 +29,7 @@ public sealed partial class UnifiedLiveHubClient
 
     private async Task<HubSnapshot> FollowForeground(string? target)
     {
+        if (local.Frozen) return current!;
         var previous = previousTarget;
         previousTarget = target;
         // Initial sampling is observation only. A manual override lasts until the next transition.
@@ -37,7 +39,7 @@ public sealed partial class UnifiedLiveHubClient
             var restored = await RestoreScene().ConfigureAwait(false);
             if (!restored.Success) { previousTarget = previous; return current!; }
         }
-        if (target == null || active != null || current!.GlobalMaintenance || current.DisplayConfirmationDeadline != null ||
+        if (local.Frozen || target == null || active != null || current!.GlobalMaintenance || current.DisplayConfirmationDeadline != null ||
             current.Scenes.FirstOrDefault(s => s.Id == target && Automatic(s)) is not { } scene) return current!;
         var result = await StartScene(scene).ConfigureAwait(false);
         if (result.Success) automatic = scene.Id;

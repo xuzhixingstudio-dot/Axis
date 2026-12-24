@@ -5,7 +5,7 @@ using UniHub.Transport;
 
 namespace UniHub.Ipc;
 
-public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
+public sealed partial class LiveControlledHubClient : ISafeShutdownHubClient, IDisposable
 {
     private readonly LiveControls controls;
     public Func<IEnumerable<LivePeripheral>>? DiscoverLamps { get; init; }
@@ -27,6 +27,10 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
             if (!lamps.TryAdd(id, binding)) binding.Dispose();
     }
     private readonly LiveReadOnlyHubClient probes;
+    private readonly bool hasGpuSupplement;
+    // The reader uses Task.Run and may outlive its caller. Capture that poll's
+    // token in its execution context, never overwrite a pending read's token.
+    private readonly AsyncLocal<CancellationToken>? peripheralPoll;
     private readonly Lock sync = new();
     private volatile ImmutableHashSet<string> released = [];
     private readonly ConcurrentDictionary<string, Lock> lanes = new();
@@ -63,11 +67,13 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
     internal bool SafetyUnavailable => stateUnavailable;
     private readonly HashSet<ReadbackLock> unsaved = [];
     private volatile ImmutableHashSet<string> vendors = ImmutableHashSet<string>.Empty.WithComparer(StringComparer.OrdinalIgnoreCase);
-    private volatile bool global, disposed;
+    private volatile bool global;
     private int wakes;
     private volatile ISizePreview? size;
     private string? sizeDevice;
     private long previewRevision;
+    private Layout? originalLayout;
+    private bool layoutUnverified;
 
     private Outcome ResolveSize(bool confirm)
     {
@@ -75,7 +81,12 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
         try
         {
             if (confirm && !size.Confirm()) return Outcome.Invalid;
-            if (!confirm) size.Rollback();
+            if (!confirm)
+            {
+                size.Rollback();
+                if (size.RollbackError != null || size.Deadline != null)
+                    throw new IOException("尺寸回滚未确认");
+            }
             size.Dispose();
             // Confirmation keeps the verified SET. Rollback verified the original internally,
             // but the interface has no getter. Hide the expired value until the next DDC poll.
@@ -106,6 +117,10 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
         : this(controls, null, telemetry) { }
 
     public LiveControlledHubClient(LiveControls controls, IReadbackLockStore? persistence, params LiveSource[] telemetry)
+        : this(controls, persistence, telemetry, new ReadOnlySources()) { }
+
+    public LiveControlledHubClient(LiveControls controls, IReadbackLockStore? persistence,
+        LiveSource[] telemetry, ReadOnlySources supplements)
     {
         this.persistence = persistence;
         if (persistence != null)
@@ -114,7 +129,16 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
             else stateUnavailable = true;
         }
         this.controls = controls;
-        probes = new(telemetry.Select(Guard).ToArray());
+        var guarded = supplements.Peripherals as IGuardedPeripheralSource;
+        if (guarded != null)
+        {
+            peripheralPoll = new();
+            guarded.BindGuard((vendor, id) => !frozen &&
+                Handle(ReadOnlySources.PeripheralPrefix + id, vendor) == HandleState.Acquired, () => peripheralPoll.Value);
+        }
+        hasGpuSupplement = supplements.Gpu != null;
+        probes = new([.. telemetry.Select(s => Guard(s)), .. supplements.Probes()
+            .Select(s => Guard(s, guarded != null && s.Name == ReadOnlySources.PeripheralName))]);
     }
 
     private void Degrade(ReadbackLock failure)
@@ -130,7 +154,7 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
     }
 
     // Each host probe opens short-lived handles. Keep the last inventory while paused.
-    private LiveSource Guard(LiveSource source)
+    private LiveSource Guard(LiveSource source, bool perDevice = false)
     {
         Device[] last = [];
         return source with
@@ -139,11 +163,22 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
             {
                 lock (sync)
                     // Until the first device is known, the source cannot be ruled out for a paused vendor.
-                    if (disposed || global || (last.Length == 0 && vendors.Count != 0) ||
-                        last.Any(d => Handle(d.Id, d.VendorKey) != HandleState.Acquired))
+                    if (frozen || global || !perDevice && ((last.Length == 0 && vendors.Count != 0) ||
+                        last.Any(d => Handle(d.Id, d.VendorKey) != HandleState.Acquired)))
                         return last;
-                var result = source.Read();
-                lock (sync) return last = result;
+                if (!TryEnter()) return last;
+                try
+                {
+                    var result = source.Read();
+                    lock (sync)
+                    {
+                        if (!perDevice) return last = result;
+                        // Keep the last card for a paused device without pausing unrelated receivers.
+                        bool Paused(Device d) => frozen || Handle(d.Id, d.VendorKey) != HandleState.Acquired;
+                        return last = [.. last.Where(Paused), .. result.Where(d => !Paused(d))];
+                    }
+                }
+                finally { Leave(); }
             }
         };
     }
@@ -162,17 +197,22 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
             if (nextPoll.GetValueOrDefault(id) > Environment.TickCount64) return Task.CompletedTask;
             return polling[id] = Task.Run(() =>
             {
-                lock (Lane(id))
+                if (!TryEnter()) return;
+                try
                 {
-                    if (disposed) return;
-                    long start = Environment.TickCount64;
-                    try { read(); unavailable.TryRemove(id, out _); }
-                    catch (Exception) { unavailable[id] = id; }
-                    // Slow native probes get a quiet interval after completion. A user
-                    // command or a requested recheck never consults this schedule.
-                    if (Environment.TickCount64 - start >= 300)
-                        lock (sync) nextPoll[id] = Environment.TickCount64 + (id is "tv" or "LampArray" ? 3000 : 1000);
+                    lock (Lane(id))
+                    {
+                        if (frozen) return;
+                        long start = Environment.TickCount64;
+                        try { read(); unavailable.TryRemove(id, out _); }
+                        catch (Exception) { unavailable[id] = id; }
+                        // Slow native probes get a quiet interval after completion. A user
+                        // command or a requested recheck never consults this schedule.
+                        if (Environment.TickCount64 - start >= 300)
+                            lock (sync) nextPoll[id] = Environment.TickCount64 + (id is "tv" or "LampArray" ? 3000 : 1000);
+                    }
                 }
+                finally { Leave(); }
             });
         }
     }
@@ -250,9 +290,17 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
 
     public async ValueTask<HubSnapshot> PullAsync(CancellationToken cancellationToken = default)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        Enter();
+        try { return await PullCore(cancellationToken).ConfigureAwait(false); }
+        finally { Leave(); }
+    }
+
+    private async ValueTask<HubSnapshot> PullCore(CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
+        if (peripheralPoll != null) peripheralPoll.Value = cancellationToken;
         var inventoryTask = probes.PullAsync(cancellationToken);
+        if (peripheralPoll != null) peripheralPoll.Value = default;
         var display = Poll(Display, ReadDisplay);
         async Task Monitors()
         {
@@ -271,7 +319,8 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
         };
         var other = await inventoryTask.ConfigureAwait(false);
         var ids = other.Devices.Keys.Where(id => id is not (Audio or Display or Network) &&
-            !id.StartsWith(Monitor, StringComparison.Ordinal) && !controls.Peripherals.Any(b => b.Id == id)).ToImmutableHashSet();
+            !id.StartsWith(Monitor, StringComparison.Ordinal) && !controls.Peripherals.Any(b => b.Id == id) &&
+            (!hasGpuSupplement || !ReadOnlySources.Covered(id, other.Devices))).ToImmutableHashSet();
         lock (sync)
         {
             var devices = raw.Devices.RemoveRange(inventory.Except(ids)).SetItems(ids.Select(id => KeyValuePair.Create(id, other.Devices[id])));
@@ -309,14 +358,19 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
     {
         if (size is { Deadline: null, RollbackError: null }) ResolveSize(false);
         var deadline = controls.Display.Deadline ?? size?.Deadline;
-        bool rollbackFailed = controls.Display.RollbackFailed || size?.RollbackError != null;
+        bool rollbackFailed = controls.Display.RollbackFailed || size?.RollbackError != null || layoutUnverified;
         if (controls.Display.RollbackFailed) Degrade(new(Display, CapabilityId.DisplayTopology));
         // The independent timer can restore while another device is being operated.
         if (raw.DisplayConfirmationDeadline != null && deadline == null && raw.Devices.ContainsKey(Display)
             && Handle(Display, Windows) == HandleState.Acquired)
         {
-            try { Update(Display, controls.Display.Read()); }
-            catch (Exception) { Degrade(new(Display, CapabilityId.DisplayTopology)); }
+            try { ReadRestoredLayout(); }
+            catch (Exception)
+            {
+                layoutUnverified = originalLayout != null;
+                rollbackFailed = true;
+                Degrade(new(Display, CapabilityId.DisplayTopology));
+            }
         }
         lock (sync) raw = raw with
         {
@@ -402,7 +456,14 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
         return d with { Handle = handle, Capabilities = d.Capabilities.ToImmutableDictionary(p => p.Key, p => ProjectSlot(p.Value)) };
     }
 
-    public ValueTask<Reply> ExecuteAsync(HubCommand command, CancellationToken cancellationToken = default) =>
+    public async ValueTask<Reply> ExecuteAsync(HubCommand command, CancellationToken cancellationToken = default)
+    {
+        Enter();
+        try { return await ExecuteCore(command, cancellationToken).ConfigureAwait(false); }
+        finally { Leave(); }
+    }
+
+    internal ValueTask<Reply> ExecuteCore(HubCommand command, CancellationToken cancellationToken) =>
         new(Task.Run(() =>
         {
             var id = command switch
@@ -416,7 +477,6 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
                 command is SetReleased && Domain(id) == "ddc";
             lock (Lane(id))
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
                 Outcome result;
                 if (preview)
                 {
@@ -501,7 +561,12 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
                 if (Handle(Display, Windows) != HandleState.Acquired) return Outcome.Locked;
                 if (confirm)
                 {
-                    try { return controls.Display.Confirm() ? Outcome.Applied : Outcome.Invalid; }
+                    try
+                    {
+                        if (!controls.Display.Confirm()) return Outcome.Invalid;
+                        originalLayout = null;
+                        return Outcome.Applied;
+                    }
                     catch (Exception) { Degrade(new(Display, CapabilityId.DisplayTopology)); return Outcome.ReadbackMismatch; }
                 }
                 return EndPreview() ? Outcome.Applied : Outcome.ReadbackMismatch;
@@ -661,41 +726,48 @@ public sealed partial class LiveControlledHubClient : IHubIpcClient, IDisposable
         }
     }
 
+    private void ReadRestoredLayout()
+    {
+        var actual = controls.Display.Read();
+        Update(Display, actual);
+        if (originalLayout is { } expected &&
+            (expected.Primary != actual.Layout.Primary || expected.Screens.Count != actual.Layout.Screens.Count ||
+             expected.Screens.Any(p => actual.Layout.Screens.GetValueOrDefault(p.Key) != p.Value)))
+            throw new IOException("显示布局或 HDR 回滚回读不一致");
+        originalLayout = null;
+        layoutUnverified = false;
+    }
+
     private bool EndPreview()
     {
         if (size != null && ResolveSize(false) != Outcome.Applied) return false;
-        if (controls.Display.Deadline == null && !controls.Display.RollbackFailed) return true;
+        if (controls.Display.Deadline == null && !controls.Display.RollbackFailed && originalLayout == null && !layoutUnverified) return true;
         try
         {
             controls.Display.Rollback();
-            if (raw.Devices.ContainsKey(Display)) Update(Display, controls.Display.Read());
+            if (controls.Display.Deadline != null || controls.Display.RollbackFailed)
+                throw new IOException("显示回滚未确认");
+            if (raw.Devices.ContainsKey(Display)) ReadRestoredLayout();
             return true;
         }
-        catch (Exception) { Degrade(new(Display, CapabilityId.DisplayTopology)); return false; }
+        catch (Exception)
+        {
+            layoutUnverified = true;
+            Degrade(new(Display, CapabilityId.DisplayTopology));
+            return false;
+        }
     }
 
-    public void Dispose()
+    private void RollbackForLeave()
     {
-        lock (sync)
+        lock (previewGate)
         {
-            if (disposed) return;
-            disposed = true;
+            bool sizing = size != null;
+            bool restored = EndPreview();
+            RefreshPreview();
+            if (!restored || size != null || originalLayout != null || raw.DisplayConfirmationDeadline != null ||
+                raw.Live!.DisplayRollbackFailed)
+                throw new IOException(sizing ? "显示尺寸回滚未确认，请重试" : "显示拓扑或 HDR 回滚未确认，请重试");
         }
-        lock (Lane(Display))
-        {
-            lock (previewGate)
-            {
-                if (size != null) ResolveSize(false);
-                if (controls.Display.RollbackFailed) Degrade(new(Display, CapabilityId.DisplayTopology));
-                try { controls.Display.Dispose(); }
-                catch (Exception) { Degrade(new(Display, CapabilityId.DisplayTopology)); }
-            }
-        }
-        lock (Lane("LampArray"))
-            foreach (var lamp in lamps.Values) lamp.Dispose();
-        foreach (var binding in controls.Peripherals)
-            lock (Lane(binding.Id)) binding.Dispose();
-        lock (ledger)
-            foreach (var failure in unsaved) persistence!.TryRecord(failure);
     }
 }

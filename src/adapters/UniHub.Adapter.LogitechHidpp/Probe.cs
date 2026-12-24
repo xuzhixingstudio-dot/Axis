@@ -9,6 +9,7 @@ public enum Presence { Awake, SleepingOrUnreachable, Empty, Unsupported, Timeout
 
 public sealed record Snapshot(byte DeviceIndex, Presence Presence)
 {
+    public DeviceCategory? Category { get; init; }
     public Version? Protocol { get; init; }
     public string? Model { get; init; }
     public ImmutableDictionary<ushort, byte> Features { get; init; } = ImmutableDictionary<ushort, byte>.Empty;
@@ -57,14 +58,14 @@ public static class Probe
         }
     }
 
-    internal static async Task<Snapshot> DiscoverAsync(Request request, byte slot)
+    internal static async Task<Snapshot> DiscoverAsync(Request request, byte slot, bool targeted = false)
     {
         byte marker = (byte)Random.Shared.Next(1, 256);
         byte[] version = await request(0, 1, [0, 0, marker]);
         if (version[0] < 2) return new(slot, Presence.Unsupported);
         var features = ImmutableDictionary.CreateBuilder<ushort, byte>();
         features.Add(Codec.Root, 0);
-        byte set = await FindAsync(request, Codec.FeatureSet);
+        byte set = targeted ? (byte)0 : await FindAsync(request, Codec.FeatureSet);
         if (set == 0)
         {
             // Older implementations may answer root lookups without exposing FeatureSet.
@@ -104,6 +105,20 @@ public static class Probe
                 offset += take;
             }
             snapshot = snapshot with { Model = Encoding.UTF8.GetString(bytes).TrimEnd('\0') };
+        }
+        // A receiver may pair keyboards and other devices as well as mice.
+        // A sensor feature confirms a pointer, otherwise consult 0005/getDeviceType.
+        if (targeted)
+        {
+            DeviceCategory? category = features.ContainsKey(Codec.Dpi) ? DeviceCategory.Pointer : null;
+            if (category == null && features.TryGetValue(Codec.Name, out var deviceName))
+                category = (await request(deviceName, 2, []))[0] switch
+                {
+                    0 => DeviceCategory.Keyboard,
+                    3 or 4 or 5 => DeviceCategory.Pointer,
+                    _ => null
+                };
+            snapshot = snapshot with { Category = category };
         }
         return snapshot;
     }

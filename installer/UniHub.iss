@@ -1,10 +1,13 @@
 ﻿; Use scripts\build-installer.ps1 with Inno Setup 6 and both language files.
-#ifndef PortableDir
-  #error Publish and validate the portable payload first.
+#ifndef PayloadDir
+  #error Publish and validate the installer payload first.
+#endif
+#ifndef SetupDigest
+  #error Missing setup manifest digest.
 #endif
 
 #ifndef AppVersion
-  #define AppVersion GetVersionNumbersString(PortableDir + "\UniHub.Host.exe")
+  #define AppVersion GetVersionNumbersString(PayloadDir + "\UniHub.Host.exe")
 #endif
 
 [Setup]
@@ -35,8 +38,14 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [CustomMessages]
-english.Service=Install or restart the Axis service (uncheck to remove it)
-chinesesimp.Service=安装或重启执一热控服务（取消勾选将移除服务）
+english.Service=Install the Axis service for advanced hardware controls (LocalSystem)
+chinesesimp.Service=安装执一热控服务（高级硬件控制，LocalSystem）
+english.RemoveService=Remove the existing Axis service (leave unchecked to keep it)
+chinesesimp.RemoveService=移除已有的执一热控服务（默认保留）
+english.Demo=Axis (Demo Mode)
+chinesesimp.Demo=执一（体验模式）
+english.Launch=Open Axis to control my PC
+chinesesimp.Launch=打开执一，控制我的电脑
 english.Agent=Start SessionAgent at sign-in for all users
 chinesesimp.Agent=所有用户登录时启动 SessionAgent
 english.Desktop=Create a desktop shortcut
@@ -51,28 +60,35 @@ english.Retain=Your settings, custom protocol packs and images under %LocalAppDa
 chinesesimp.Retain=将保留 %LocalAppData%\UniHub 下的设置、自建协议包与自定义设备图。
 
 [Tasks]
-Name: "service"; Description: "{cm:Service}"; Flags: unchecked
+Name: "service"; Description: "{cm:Service}"; Flags: unchecked checkedonce; Check: not DaemonInstalled
+Name: "removeservice"; Description: "{cm:RemoveService}"; Flags: unchecked dontinheritcheck; Check: CanRemoveDaemon
 Name: "agent"; Description: "{cm:Agent}"; Flags: unchecked
 Name: "desktop"; Description: "{cm:Desktop}"
 
 [Files]
 Source: "..\scripts\install-daemon.ps1"; Flags: dontcopy
-Source: "{#PortableDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs uninsrestartdelete
-Source: "..\scripts\install-daemon.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\scripts\uninstall-daemon.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs uninsrestartdelete
 
 [InstallDelete]
 ; Replace legacy shortcuts on upgrade, including the old sign-in entry.
 Type: files; Name: "{commonstartup}\UniHub SessionAgent.lnk"
 Type: files; Name: "{commondesktop}\UniHub.lnk"
 Type: files; Name: "{commonprograms}\UniHub.lnk"
+Type: files; Name: "{commonprograms}\Axis (Demo Mode).lnk"; Languages: chinesesimp
+Type: files; Name: "{commonprograms}\执一（体验模式）.lnk"; Languages: english
 Type: files; Name: "{commonstartup}\Axis SessionAgent.lnk"; Tasks: not agent
 Type: files; Name: "{commondesktop}\Axis.lnk"; Tasks: not desktop
 
 [Icons]
 Name: "{commonprograms}\Axis"; Filename: "{app}\UniHub.Host.exe"; WorkingDir: "{app}"
+Name: "{commonprograms}\{cm:Demo}"; Filename: "{app}\UniHub.Host.exe"; Parameters: "--mode=mock"; WorkingDir: "{app}"
 Name: "{commondesktop}\Axis"; Filename: "{app}\UniHub.Host.exe"; WorkingDir: "{app}"; Tasks: desktop
 Name: "{commonstartup}\Axis SessionAgent"; Filename: "{app}\UniHub.SessionAgent.exe"; WorkingDir: "{app}"; Tasks: agent
+
+[Run]
+; Use the pre-UAC user when available. "Run as administrator" can leave even
+; runasoriginaluser elevated, so the Host must still check its own token.
+Filename: "{app}\UniHub.Host.exe"; WorkingDir: "{app}"; Description: "{cm:Launch}"; Flags: postinstall nowait skipifsilent runasoriginaluser unchecked
 
 [UninstallDelete]
 Type: files; Name: "{commonstartup}\Axis SessionAgent.lnk"
@@ -80,6 +96,32 @@ Type: files; Name: "{commonstartup}\Axis SessionAgent.lnk"
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+var
+  DaemonWasRunning: Boolean;
+
+function DaemonInstalled: Boolean;
+begin
+  Result := RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\UniHubDaemon');
+end;
+
+function CanRemoveDaemon: Boolean;
+begin
+  Result := DaemonInstalled and not WizardSilent;
+end;
+
+function RememberDaemonState: Boolean;
+var
+  ExitCode: Integer;
+begin
+  Result := True;
+  { PrepareToInstall can run again after a failed attempt has stopped the service. }
+  if DaemonWasRunning or not DaemonInstalled then exit;
+  Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoLogo -NoProfile -NonInteractive -Command "if ((Get-Service -Name UniHubDaemon -ErrorAction Stop).Status -in ''Running'', ''StartPending'') { exit 10 } else { exit 0 }"',
+    ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, ExitCode)
+    and ((ExitCode = 0) or (ExitCode = 10));
+  DaemonWasRunning := Result and (ExitCode = 10);
+end;
 
 function RunScript(const ScriptPath, Args: String): Boolean;
 var
@@ -101,6 +143,11 @@ begin
     exit;
   end;
   ExtractTemporaryFile('install-daemon.ps1');
+  if not RememberDaemonState then
+  begin
+    Result := CustomMessage('StopFailed');
+    exit;
+  end;
   if not RunScript(ExpandConstant('{tmp}\install-daemon.ps1'), '-PrepareUpgrade') then
     Result := CustomMessage('StopFailed');
 end;
@@ -112,14 +159,24 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Args: String;
 begin
   if CurStep <> ssPostInstall then exit;
-  if WizardIsTaskSelected('service') then
+  { Verify the protected tree even when the service was not requested. }
+  if not RunScript(ExpandConstant('{tmp}\install-daemon.ps1'), '-VerifySetup {#SetupDigest}') then
+    RaiseException(CustomMessage('Unsafe'));
+  if CanRemoveDaemon and WizardIsTaskSelected('removeservice') then
   begin
-    if not RunScript(ExpandConstant('{app}\install-daemon.ps1'), '-StartAfterInstall') then
-      RaiseException(CustomMessage('ServiceFailed'));
-  end
-  else RemoveDaemon;
+    RemoveDaemon;
+    exit;
+  end;
+  if not DaemonInstalled and not WizardIsTaskSelected('service') then exit;
+  { Validate retained registrations and the new payload even when staying stopped. }
+  Args := '';
+  if DaemonWasRunning or WizardIsTaskSelected('service') then Args := '-StartAfterInstall';
+  if not RunScript(ExpandConstant('{app}\install-daemon.ps1'), Args) then
+    RaiseException(CustomMessage('ServiceFailed'));
 end;
 
 function InitializeUninstall(): Boolean;

@@ -126,7 +126,7 @@ public sealed class NamedPipeHubServer : IDisposable
             if (role == PipeRole.UI)
             {
                 var request = await Frames.ReadAsync<UiRequest>(pipe, timeout.Token).ConfigureAwait(false);
-                if (request.Token != welcome.Token) return;
+                if (request.Token != welcome.Token || request.Command is PrepareHardwareReport) return;
                 if (consoleActive?.Invoke() == false) { Revoke(); return; }
                 token.ThrowIfCancellationRequested();
                 if (request.Command is null)

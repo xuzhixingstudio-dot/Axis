@@ -27,6 +27,7 @@ public sealed partial class MainWindow
             var old = previous.Devices.GetValueOrDefault(d.Id);
             if (old == d) continue;
             // Pipe deserialization creates new immutable collections on every pull.
+            if (old?.FriendlyName != d.FriendlyName || old?.PhysicalGroupKey != d.PhysicalGroupKey) return true;
             if (daemon && old != null && old.Model == d.Model && old.Label == d.Label &&
                 old.Connected == d.Connected && Bad(old) == Bad(d) &&
                 old.Find<Telemetry>() is { } oldData && d.Find<Telemetry>() is { } newData &&
@@ -48,13 +49,13 @@ public sealed partial class MainWindow
     {
         var title = page switch { "focus" => Loc.GPUSystem.Text, "av" => Loc.AudioVideo.Text, "safety" => Loc.SafetyDiagnostics.Text, _ => Loc.LiveDevices.Text };
         var missing = state.Live!.Unavailable;
-        if (daemon && state.Devices.IsEmpty)
+        if (daemon && state.Devices.IsEmpty && page != "safety")
             return Box(V(16, T(Loc.Service.Text, FBody, P.IslandUnit, true),
-                T(missing.FirstOrDefault() ?? Loc.ConnectingToUniHubDaemon.Text, 28, P.IslandText, true),
+                T(missing.Length > 0 ? Loc.DaemonDisconnected.Text : Loc.ConnectingToUniHubDaemon.Text, 28, P.IslandText, true),
                 T(Loc.RetryingAutomaticallyCheckThatTheServiceIs.Text, 15, P.IslandText)), P.Island, 28, 30, P.IslandEdge);
         var heading = Pair(T(title, FTitle, Ink, true),
             missing.Length == 0 ? H(9, Dot(), M(Environment.MachineName, Ink, 13), T(daemon ? Loc.ServiceData.Text : Loc.LocalData.Text, 13, Slate))
-                : Tag(Loc.ReadUnavailable.Text + string.Join(" · ", missing), P.MissingPanel, Amber));
+                : Tag(page == "safety" ? Loc.ReadUnavailable.Text + string.Join(" · ", missing) : Loc.PartialData.Text, P.MissingPanel, Amber));
         var body = page switch
         {
             "desk" when daemon => Columns(18, (56, V(18, GraphicsCard(), PeripheralCard())),
@@ -87,7 +88,7 @@ public sealed partial class MainWindow
             return V(3, T(label, 14, P.IslandCaption), metric == null ? T("—", size, P.IslandSecondary)
                 : Baseline(8, LiveValue(gpu!, metric, size, P.IslandText), M(metric.Unit, P.IslandUnit, 16)));
         }
-        Element top = H(12, Icon("\uE950", 22, P.IslandUnit), T(gpu?.Model ?? Loc.GPUUnavailable.Text, 21, P.IslandText, true));
+        Element top = H(12, Icon("\uE950", 22, P.IslandUnit), T(gpu == null ? Loc.GPUUnavailable.Text : FirstScreenPolicy.Name(gpu), 21, P.IslandText, true));
         if (page != "focus") top = Pair(top, Btn(Loc.SystemDetails.Text, () => Navigate("focus"), P.IslandAction, P.OnIslandAction));
         var footer = Pair(M(FindMetric(gpu, "pcie")?.Status ?? Loc.PCIeLinkUnavailable.Text, P.IslandText, 13),
             M(gpu?.Label ?? Loc.NoDeviceDetected.Text, P.IslandUnit, 13));
@@ -101,7 +102,7 @@ public sealed partial class MainWindow
     {
         var gpu = LiveDevice("gpu");
         var t = gpu?.Find<Telemetry>();
-        var panel = V(15, Heading(Loc.GPUSettings.Text, "THERMAL"), M(t?.Source ?? Loc.LiveReadUnavailable.Text), Rule());
+        var panel = V(15, Heading(Loc.GPUSettings.Text, "THERMAL"), M(t == null ? Loc.LiveReadUnavailable.Text : Loc.DisplayConsoleReadOnly.Text), Rule());
         foreach (var metric in t?.Metrics ?? [])
         {
             if (metric.Key is "core" or "board" or "clock" or "vram" or "fan" or "pcie") continue;
@@ -129,7 +130,7 @@ public sealed partial class MainWindow
         var d = LiveDevice("board");
         var panel = V(15, Pair(Heading(Loc.LiveSystem.Text, "SYSTEM"), full ? Tag(Loc.DisplayConsoleReadOnly.Text) :
             Btn(Loc.Details.Text, () => Navigate("focus"), height: 28)),
-            T(d?.Model ?? Loc.BoardUnavailable.Text, 17, Ink, true), T(d?.Label ?? Loc.CPUUnavailable.Text, 14, Slate),
+            T(d == null ? Loc.BoardUnavailable.Text : FirstScreenPolicy.Name(d), 17, Ink, true), T(d?.Label ?? Loc.CPUUnavailable.Text, 14, Slate),
             M(FindMetric(d, "bios")?.Status ?? Loc.BIOSDataUnavailable.Text), Rule(),
             H(9, Dot(d == null || Bad(d) ? Amber : Mint), T(BoardStatus(), 13, Slate)));
         var metrics = d?.Find<Telemetry>()?.Metrics ?? [];
@@ -188,14 +189,18 @@ public sealed partial class MainWindow
 
     Element PeripheralCard()
     {
-        Element Row(string id)
+        var screen = FirstScreenPolicy.Create(state);
+        var body = V(12, Pair(Heading(Loc.Devices.Text), Tag(Loc.DisplayConsoleReadOnly.Text)));
+        foreach (var d in screen.Primary.Where(d => d.Category is DeviceCategory.Pointer or DeviceCategory.Audio or DeviceCategory.Keyboard))
+            body.Children.Add(Columns(13, (0, Box(Icon(Symbol(d), 20), Inset, 14, 12)),
+                (1, V(5, T(FirstScreenPolicy.Name(d), 16, Ink, true), T(DeviceName(d), 13, Slate))), (0, Dot(Mint))));
+        if (screen.Discovered.Length > 0)
         {
-            var d = LiveDevice(id);
-            if (d == null) return T(id + Loc.NoInterfaceFound.Text, 14, Slate);
-            return Columns(13, (0, Box(Icon(Symbol(d), 20), Inset, 14, 12)),
-                (1, V(5, T(d.Model, 16, Ink, true), T(d.Label, 13, Slate))), (0, Dot(d.Connected ? Mint : Gray)));
+            body.Children.Add(T(Loc.Discovered.Text, FSmall, Slate));
+            foreach (var d in screen.Discovered) body.Children.Add(T(FirstScreenPolicy.Name(d), FBody, Ink));
         }
-        return ReadOnlyCard(V(20, Pair(Heading(Loc.Devices.Text), Tag(Loc.DisplayConsoleReadOnly.Text)), Row("pointer"), Rule(), Row("headset")));
+        if (body.Children.Count == 1) body.Children.Add(T(Loc.NoDeviceDetected.Text, FSmall, Slate));
+        return ReadOnlyCard(body);
     }
 
     Element AudioCard()
@@ -226,13 +231,13 @@ public sealed partial class MainWindow
     Element DisplayCard(bool full)
     {
         var panel = V(15, Pair(Heading(Loc.DisplayOutputs.Text, "DISPLAY"), Tag(Loc.DDCCIReadOnly.Text)));
-        var outputs = Devices.Where(d => d.Category == DeviceCategory.Display).ToArray();
+        var outputs = Devices.Where(d => d.Category == DeviceCategory.Display && d.Find<DisplayTopology>() != null && !FirstScreenPolicy.HiddenTv(state, d)).ToArray();
         if (outputs.Length == 0) panel.Children.Add(T(Loc.NoActiveDisplayFound.Text, 14, Slate));
         foreach (var d in outputs)
         {
             var screen = d.Find<DisplayTopology>()?.Outputs.FirstOrDefault();
             if (screen == null) continue;
-            panel.Children.Add(Pair(V(6, T(d.Model, 17, Ink, true), M($"{screen.Width} × {screen.Height}  /  {d.Label}")),
+            panel.Children.Add(Pair(V(6, T(FirstScreenPolicy.Name(d), 17, Ink, true), M($"{screen.Width} × {screen.Height}  /  {d.Label}")),
                 Baseline(6, T(screen.Hz > 0 ? screen.Hz.ToString() : "—", 32, Ink, true, true), M("Hz", P.Tone, 15))));
             panel.Children.Add(Rule());
             var items = d.Find<DisplayDdc>()?.Items.Values.OrderBy(v => v.Code).ToArray() ?? [];
@@ -273,6 +278,8 @@ public sealed partial class MainWindow
         }
         if (!Devices.Any()) checks.Children.Add(T(Loc.NoAdapterAvailableRetryingAutomatically.Text));
         var limits = V(16, Heading(Loc.DataCoverage.Text), T(BoardStatus(), 14, Slate));
+        foreach (var source in Devices.Select(d => d.Find<Telemetry>()?.Source).OfType<string>().Distinct())
+            limits.Children.Add(T(source, FSmall, Slate));
         foreach (var line in state.Live!.Diagnostics) limits.Children.Add(T(line, 14, Slate));
         if (FindMetric(LiveDevice("board"), "cpu.tctl") == null && FindMetric(LiveDevice("board"), "tctl") == null)
             limits.Children.Add(T(Loc.CPUTctlUnavailableMissingReadingsStayBlank.Text, 14, Slate));

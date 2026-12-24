@@ -15,7 +15,9 @@ public sealed class NamedPipeHubClient : IHubIpcClient
         exchange.CallAsync<UiRequest, HubSnapshot>(key => new(key, null), cancellationToken);
 
     public ValueTask<Reply> ExecuteAsync(HubCommand command, CancellationToken cancellationToken = default) =>
-        exchange.CallAsync<UiRequest, Reply>(key => new(key, command), cancellationToken);
+        command is PrepareHardwareReport
+            ? ValueTask.FromException<Reply>(new NotSupportedException("Local report only."))
+            : exchange.CallAsync<UiRequest, Reply>(key => new(key, command), cancellationToken);
 }
 
 public sealed class NamedPipeAgentClient

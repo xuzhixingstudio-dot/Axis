@@ -42,7 +42,7 @@ internal sealed class DisplayHost(IDisplayPreview display, Func<bool> unlocked) 
                         break;
                     case PreviewAction.Restore:
                         display.Rollback();
-                        accepted = true;
+                        accepted = display.Deadline == null && !display.RollbackFailed;
                         break;
                 }
             }

@@ -8,14 +8,35 @@ public interface IProtocolDiagnostics
 {
     ProtocolOverview Inspect(HubSnapshot snapshot, bool reload);
     string Export();
+    HardwareReportDraft? Prepare(PrepareHardwareReport request) => null;
 }
 
 // The controlled client remains the sole writer and owns readback locks and the display timer.
-public sealed partial class UnifiedLiveHubClient(LiveControlledHubClient local, bool readOnly,
-    IHubIpcClient? daemon = null, ImmutableArray<string> diagnostics = default,
-    IProtocolDiagnostics? protocols = null, IDesktopSession? desktop = null,
-    IDeviceAppearance? appearance = null) : IHubIpcClient, IDisposable
+public sealed partial class UnifiedLiveHubClient : ISafeShutdownHubClient, IDisposable
 {
+    private readonly LiveControlledHubClient local;
+    private readonly bool readOnly;
+    private readonly IHubIpcClient? daemon;
+    private readonly ImmutableArray<string> diagnostics;
+    private readonly IProtocolDiagnostics? protocols;
+    private readonly IDesktopSession? desktop;
+    private readonly IDeviceAppearance? appearance;
+
+    public UnifiedLiveHubClient(LiveControlledHubClient local, bool readOnly,
+        IHubIpcClient? daemon = null, ImmutableArray<string> diagnostics = default,
+        IProtocolDiagnostics? protocols = null, IDesktopSession? desktop = null,
+        IDeviceAppearance? appearance = null)
+    {
+        this.local = local;
+        this.readOnly = readOnly;
+        this.daemon = daemon;
+        this.diagnostics = diagnostics;
+        this.protocols = protocols;
+        this.desktop = desktop;
+        this.appearance = appearance;
+        local.Attach(this);
+    }
+
     private readonly SemaphoreSlim scenes = new(1, 1);
     private readonly SemaphoreSlim thermal = new(1, 1);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> operations = new();
@@ -29,8 +50,6 @@ public sealed partial class UnifiedLiveHubClient(LiveControlledHubClient local, 
     }, _ => new(1, 1));
     private readonly Lock publish = new();
     private readonly Lock history = new();
-    private readonly object lifetime = new();
-    private int running;
     private volatile HubSnapshot? current;
     private volatile HubSnapshot? service;
     private string agent = NoAgent;
@@ -40,38 +59,25 @@ public sealed partial class UnifiedLiveHubClient(LiveControlledHubClient local, 
     private bool priorCompetitive;
     private readonly List<(Write Before, Write Applied)> undo = [];
     private bool preview;
-    private volatile bool disposed;
     private long serviceRevision;
     private long nextConnection;
-    private void Enter()
-    {
-        lock (lifetime)
-        {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            running++;
-        }
-    }
-    private void Leave()
-    {
-        lock (lifetime)
-            if (--running == 0) Monitor.PulseAll(lifetime);
-    }
 
     public async ValueTask<HubSnapshot> PullAsync(CancellationToken cancellationToken = default)
     {
-        Enter();
+        local.Enter();
         try
         {
             var snapshot = await Refresh(cancellationToken).ConfigureAwait(false);
-            if (desktop == null || readOnly || !scenes.Wait(0)) return snapshot;
+            if (local.Frozen || desktop == null || readOnly || !scenes.Wait(0)) return snapshot;
             try
             {
                 await FollowForeground(desktop.ForegroundScene()).ConfigureAwait(false);
+                if (local.Frozen) return current!;
                 return await FollowProfile(desktop.ForegroundProcess()).ConfigureAwait(false);
             }
             finally { scenes.Release(); }
         }
-        finally { Leave(); }
+        finally { local.Leave(); }
     }
 
     private bool Online => service is { Devices.Count: > 0, Live.StaleSince: null };
@@ -103,7 +109,7 @@ public sealed partial class UnifiedLiveHubClient(LiveControlledHubClient local, 
         await pending.ConfigureAwait(false);
         var raw = local.Snapshot();
         foreach (var id in owned)
-            if (!disposed && (!Online || service?.Devices.GetValueOrDefault(id)?.Find<FanCurve>() == null ||
+            if (!local.Frozen && (!Online || service?.Devices.GetValueOrDefault(id)?.Find<FanCurve>() == null ||
                 raw.Devices.GetValueOrDefault(id) is not { Handle: HandleState.Acquired, Connected: true }))
                 await Thermal(new(id, new RestoreAuto())).ConfigureAwait(false);
         if (preview && raw.DisplayConfirmationDeadline == null && !raw.Live!.DisplayRollbackFailed)
@@ -267,6 +273,7 @@ public sealed partial class UnifiedLiveHubClient(LiveControlledHubClient local, 
             {
                 Unified = true, FullscreenGame = Online ? service?.Live?.FullscreenGame : null,
                 Rules = rules, RuleError = desktop?.Error, DaemonConnected = Online,
+                ServiceState = desktop?.ServiceState ?? DaemonServiceState.Unknown,
                 StaleSince = service?.Live?.StaleSince, ReadOnly = readOnly,
                 Diagnostics = [agent, .. service?.Live?.Unavailable ?? [],
                     .. service?.Live?.StaleSince != null ? service.Live.Diagnostics : [],
@@ -285,6 +292,10 @@ public sealed partial class UnifiedLiveHubClient(LiveControlledHubClient local, 
         if (protocols == null) return new(Outcome.PolicyDisabled, current!, []);
         try
         {
+            if (command is PrepareHardwareReport request)
+                return protocols.Prepare(request) is { } draft
+                    ? new(Outcome.Applied, current!, []) { Report = draft }
+                    : new(Outcome.PolicyDisabled, current!, []);
             if (command is ReloadProtocolPacks)
             {
                 appearance?.Reload();
@@ -300,7 +311,7 @@ public sealed partial class UnifiedLiveHubClient(LiveControlledHubClient local, 
 
     public async ValueTask<Reply> ExecuteAsync(HubCommand command, CancellationToken cancellationToken = default)
     {
-        Enter();
+        local.Enter();
         bool scene = command is ApplyScene or RevertScene or SetCompetitive;
         try
         {
@@ -308,7 +319,7 @@ public sealed partial class UnifiedLiveHubClient(LiveControlledHubClient local, 
             try { return await RunCommand(command, cancellationToken).ConfigureAwait(false); }
             finally { if (scene) scenes.Release(); }
         }
-        finally { Leave(); }
+        finally { local.Leave(); }
     }
 
     private async Task<Reply> RunCommand(HubCommand command, CancellationToken cancellationToken)
@@ -316,7 +327,7 @@ public sealed partial class UnifiedLiveHubClient(LiveControlledHubClient local, 
         if (current == null || command is ApplyScene || command is RevertScene && !preview)
             await Refresh(cancellationToken).ConfigureAwait(false);
         Reply Result(Outcome outcome, params Write[] skipped) => new(outcome, current!, [.. skipped]);
-        if (command is ReloadProtocolPacks or ExportHardwareReport)
+        if (command is ReloadProtocolPacks or ExportHardwareReport or PrepareHardwareReport)
             return await Task.Run(() => ProtocolAction(command), cancellationToken).ConfigureAwait(false);
         // A local display preference, so it also works in read-only mode and never reaches an adapter.
         if (command is SetColorway paint)
@@ -447,7 +458,7 @@ public sealed partial class UnifiedLiveHubClient(LiveControlledHubClient local, 
 
     private async Task<Reply> LocalCommand(HubCommand command, CancellationToken cancellationToken = default)
     {
-        var reply = await local.ExecuteAsync(command, cancellationToken).ConfigureAwait(false);
+        var reply = await local.ExecuteCore(command, cancellationToken).ConfigureAwait(false);
         if (preview && command is ResolveDisplay && reply.Success && reply.State.DisplayConfirmationDeadline == null)
         {
             if (command is ResolveDisplay { Confirm: true } && reply.Success) preview = false;
@@ -465,18 +476,13 @@ public sealed partial class UnifiedLiveHubClient(LiveControlledHubClient local, 
             w.DeviceId == "network" && current!.Devices.ContainsKey("board") ? w with { DeviceId = "board" } : w)] };
     }
 
-    public void Dispose()
+    internal async Task RestoreProfileForLeave()
     {
-        lock (lifetime)
-        {
-            if (disposed) return;
-            disposed = true;
-            while (running != 0) Monitor.Wait(lifetime);
-        }
-        heartbeat?.Dispose();
-        foreach (var id in owned)
-            Thermal(new(id, new RestoreAuto())).GetAwaiter().GetResult();
-        try { UndoProfile().GetAwaiter().GetResult(); }
-        finally { local.Dispose(); }
+        if (preview) ClearScene();
+        if (!await UndoProfile().ConfigureAwait(false))
+            throw new IOException("游戏配置未完整恢复，请检查设备连接和读写权限后重试");
     }
+
+    public Task<SafeLeaveResult> PrepareLeaveAsync(CancellationToken ct = default) => local.PrepareLeaveAsync(ct);
+    public void Dispose() => local.Dispose();
 }

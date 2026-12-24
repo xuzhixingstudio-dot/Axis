@@ -131,10 +131,10 @@ internal static partial class Loc
     internal static readonly Entry Exported = new("已导出", "Exported");
     internal static readonly Entry Applied = new("已应用  ·  ", "Applied  ·  ");
     internal static readonly Entry Undo = new("撤销", "Undo");
-    internal static readonly Entry ReadbackMismatch = new("回读不一致", " readback mismatch");
+    internal static readonly Entry ReadbackMismatch = new("设备返回的值与设置不一致", " differs from the value on the device");
     internal static readonly Entry Unknown = new("未知", "Unknown");
     internal static readonly Entry TargetActual = new("{0}  ·  目标 {1}  ·  实际 {2}", "{0}  ·  Target {1}  ·  Actual {2}");
-    internal static readonly Entry ReadAgain = new("重新读取", "Read again");
+    internal static readonly Entry ReadAgain = new("重新读取", "Re-read");
     internal static readonly Entry ResetsOnSandboxRestart = new("  ·  沙盒重启后复位", "  ·  Resets on sandbox restart");
     internal static readonly Entry ChangeNotApplied = new("操作未应用", "Change not applied");
     internal static readonly Entry Skipped = new("跳过 {0}", "Skipped {0}");
@@ -225,9 +225,9 @@ internal static partial class Loc
     internal static readonly Entry PendingProtocolCapture = new("协议待采集，暂不开放", "Pending protocol capture");
     internal static readonly Entry SupportNotReported = new("设备未声明支持", "Support not reported");
     internal static readonly Entry LocalCalculationOnly = new("本机计算，不写入鼠标", "Local calculation only");
-    internal static readonly Entry ProtocolParsedVerifyTheFirstWrite = new("协议已解析，首次写入请核对回读", "Protocol parsed. Verify the first write.");
+    internal static readonly Entry ProtocolParsedVerifyTheFirstWrite = new("协议已解析，首次应用后请核对设备设置", "Protocol parsed. Verify the first write.");
     internal static readonly Entry SimulatedData = new("模拟数据", "Simulated data");
-    internal static readonly Entry HardwareWriteVerified = new("真机写入已回读", "Hardware write verified");
+    internal static readonly Entry HardwareWriteVerified = new("已核对设备上的设置", "Hardware write verified");
     internal static readonly Entry HardwareReadVerified = new("真机读取已验证", "Hardware read verified");
     internal static readonly Entry ProtocolCaptured = new("协议已采集", "Protocol captured");
     internal static readonly Entry Excellent = new("极佳", "Excellent");
@@ -270,11 +270,11 @@ internal static partial class Loc
     internal static readonly Entry RAMLighting = new("内存灯条", "RAM lighting");
     internal static readonly Entry ConsolesOnline = new("在线", "Online");
     internal static readonly Entry ReadOnlyMode = new("当前为只读模式", "Read-only mode");
-    internal static readonly Entry NChangesWillBeWrittenAndVerified = new("{0}\n共 {1} 项，逐项写入并回读。可随时停止，已写入的保留。", "{0}\n{1} changes will be written and verified individually. Stop at any time. Completed changes remain.");
+    internal static readonly Entry NChangesWillBeWrittenAndVerified = new("{0}\n共 {1} 项，将逐项应用并核对。可随时停止，已完成的更改会保留。", "{0}\n{1} changes will be written and verified individually. Stop at any time. Completed changes remain.");
     internal static readonly Entry WrittenTheRestWereSkipped = new("已写入 {0} / {1} 项，其余未写入", "{0} / {1} written. The rest were skipped.");
     internal static readonly Entry StoppedAfterWrites = new("已停止，写入 {0} / {1} 项", "Stopped after {0} / {1} writes");
-    internal static readonly Entry AllChangesWrittenAndVerified = new("{0} 项均已写入并回读", "All {0} changes written and verified");
-    internal static readonly Entry WrittenAndVerified = new("已写入并回读", "Written and verified");
+    internal static readonly Entry AllChangesWrittenAndVerified = new("{0} 项均已应用并核对", "All {0} changes written and verified");
+    internal static readonly Entry WrittenAndVerified = new("已应用并核对", "Written and verified");
 
     // Controls
     internal static readonly Entry ControlsCurrent = new("当前", "Current");
@@ -284,7 +284,7 @@ internal static partial class Loc
     // DeckConsole
     internal static readonly Entry Unbound = new("未绑定", "Unbound");
     internal static readonly Entry SceneUnavailable = new("场景不可用", "Scene unavailable");
-    internal static readonly Entry EndpointOffline = new("端点不在线", "Endpoint offline");
+    internal static readonly Entry EndpointOffline = new("声音设备已断开", "Audio device disconnected");
     internal static readonly Entry KeyDeck = new("按键台", "Key deck");
     internal static readonly Entry Offline = new("离线", "Offline");
     internal static readonly Entry Bound = new("已绑定 {0} / {1}", "Bound {0} / {1}");
@@ -293,15 +293,15 @@ internal static partial class Loc
     internal static readonly Entry Scenes = new("场景", "Scenes");
     internal static readonly Entry SelectScene = new("选择场景", "Select scene");
     internal static readonly Entry TurnOffAllControllableLights = new("执行暗室场景，熄灭可控灯光", "Turn off all controllable lights");
-    internal static readonly Entry PlaybackDevices = new("{0} 个播放端点", "{0} playback devices");
-    internal static readonly Entry Endpoint = new("端点", "Endpoint");
-    internal static readonly Entry PlaybackDevice = new("播放端点", "Playback device");
-    internal static readonly Entry ChooseEndpoint = new("选择端点", "Choose endpoint");
+    internal static readonly Entry PlaybackDevices = new("{0} 个播放设备", "{0} playback devices");
+    internal static readonly Entry Endpoint = new("声音设备", "Audio device");
+    internal static readonly Entry PlaybackDevice = new("播放设备", "Playback device");
+    internal static readonly Entry ChooseEndpoint = new("选择声音设备", "Choose an audio device");
     internal static readonly Entry ReturnFanControlToTheGPUAnd = new("交还显卡与主板的风扇控制", "Return fan control to the GPU and motherboard");
     internal static readonly Entry None = new("无", "None");
     internal static readonly Entry RemoveTheBindingAndDisableThisKey = new("移除绑定，此键不再触发", "Remove the binding and disable this key");
     internal static readonly Entry BindingsLastForThisUnlockedSessionUniHub = new("绑定仅在本次解锁会话内有效。只读取按键，不模拟键盘输入。", "Bindings last for this unlocked session. Axis reads keys without simulating input.");
-    internal static readonly Entry StudioMonitorsRequireDesktopConfirmationAKey = new("监听端点需要在桌面确认，按键不会直接切换到该端点。", "Studio monitors require desktop confirmation. A key cannot switch to them directly.");
+    internal static readonly Entry StudioMonitorsRequireDesktopConfirmationAKey = new("监听设备需要在桌面确认，按键不会直接切换到该设备。", "Studio monitors require desktop confirmation. A key cannot switch to them directly.");
     internal static readonly Entry DeckConsoleKey = new("按键 {0}，{1}", "Key {0}, {1}");
     internal static readonly Entry Detected = new("已识别", "Detected");
     internal static readonly Entry PreviewOnlyUniHubIsNotStreamingTo = new("示意画面。执一未向屏幕推送内容。", "Preview only. Axis is not streaming to this screen.");
@@ -309,7 +309,7 @@ internal static partial class Loc
     internal static readonly Entry Connection = new("连接", "Connection");
     internal static readonly Entry InterfaceOnline = new("接口在线", "Interface online");
     internal static readonly Entry Control = new("控制方式", "Control");
-    internal static readonly Entry DetectionOnly = new("只读识别", "Detection only");
+    internal static readonly Entry DetectionOnly = new("仅能识别设备", "Device identified only");
     internal static readonly Entry Collections = new("接口集合", "Collections");
     internal static readonly Entry Total = new("{0} 个", "{0} total");
     internal static readonly Entry MaxOutputReport = new("最大输出报告", "Max output report");
@@ -326,7 +326,7 @@ internal static partial class Loc
     internal static readonly Entry Unnumbered = new("未编号", "Unnumbered");
 
     // Desktop
-    internal static readonly Entry SomeControlsAreReadOnlyMayBe = new("部分控制只读 · 可能占用设备的进程为 {0}。退出原厂软件后重试。", "Some controls are read only. {0} may be using this device. Close the vendor app and retry.");
+    internal static readonly Entry SomeControlsAreReadOnlyMayBe = new("部分设置暂时无法调节。{0} 可能正在使用设备，请退出后重试。", "Some settings are unavailable. Close {0} if it is using this device, then try again.");
     internal static readonly Entry FineTune = new("深度调节", "Fine-tune");
     internal static readonly Entry Asleep = new("鼠标休眠", "Mouse asleep");
     internal static readonly Entry DesktopSensitivity = new("当前灵敏度", "Sensitivity");
@@ -352,14 +352,14 @@ internal static partial class Loc
     internal static readonly Entry ANC = new("降噪", "ANC");
     internal static readonly Entry Signal = new("当前信号", "Signal");
     internal static readonly Entry Inactive = new("未点亮", "Inactive");
-    internal static readonly Entry BrightnessUnavailable = new("未取得亮度回读", "Brightness unavailable");
+    internal static readonly Entry BrightnessUnavailable = new("暂时读不到屏幕亮度", "Screen brightness unavailable");
     internal static readonly Entry DesktopBrightnessLabel = new("屏幕亮度", "Brightness");
     internal static readonly Entry CoreTemp = new("核心温度", "Core temp");
-    internal static readonly Entry CPUTctl = new("处理器 Tctl", "CPU Tctl");
+    internal static readonly Entry CPUTctl = new("处理器温度", "CPU temperature");
     internal static readonly Entry CoreClock = new("核心频率", "Core clock");
     internal static readonly Entry VRAMUsed = new("显存占用", "VRAM used");
     internal static readonly Entry VRAMClock = new("显存频率", "VRAM clock");
-    internal static readonly Entry VRM = new("供电 VRM", "VRM");
+    internal static readonly Entry VRM = new("主板供电温度", "Power stage temperature");
     internal static readonly Entry Pump = new("水泵", "Pump");
     internal static readonly Entry Coolant = new("外接水温", "Coolant");
     internal static readonly Entry SSD = new("固态硬盘", "SSD");
@@ -374,51 +374,51 @@ internal static partial class Loc
     internal static readonly Entry Devices = new("外设连接", "Devices");
     internal static readonly Entry PineGreen = new("全桌松绿", "Pine green");
     internal static readonly Entry DesktopBlackout = new("全桌熄灯", "Desk lights off");
-    internal static readonly Entry RestoreLighting = new("恢复灯光基线", "Restore lighting");
+    internal static readonly Entry RestoreLighting = new("恢复原有灯光", "Restore previous lighting");
     internal static readonly Entry QuickControls = new("快捷操控", "Quick controls");
-    internal static readonly Entry HeadsetUnavailableControlsPaused = new("未取得耳机状态 · 暂停调节", "Headset unavailable · Controls paused");
-    internal static readonly Entry NoHeadset = new("未连接耳机", "No headset");
-    internal static readonly Entry DefaultAudio = new("默认音频", "Default audio");
-    internal static readonly Entry NoAdjustableDisplays = new("未读取到可调显示器", "No adjustable displays");
+    internal static readonly Entry HeadsetUnavailableControlsPaused = new("暂时读不到耳机状态，请检查连接", "Check the headset connection to see its settings");
+    internal static readonly Entry NoHeadset = new("连接耳机后可查看降噪选项", "Connect a headset to check noise control options");
+    internal static readonly Entry DefaultAudio = new("播放设备", "Audio output");
+    internal static readonly Entry NoAdjustableDisplays = new("暂未找到可调亮度的屏幕", "No screens with adjustable brightness found");
     internal static readonly Entry DesktopBrightnessLabelText = new("屏幕亮度  ·  ", "Brightness  ·  ");
     internal static readonly Entry DesktopInactive = new("未启用", "Inactive");
     internal static readonly Entry Active = new("生效中", "Active");
     internal static readonly Entry Restore = new("还原", "Restore");
-    internal static readonly Entry NoPlaybackDevices = new("没有播放端点", "No playback devices");
-    internal static readonly Entry SelectPlaybackDevice = new("选择播放端点", "Select playback device");
-    internal static readonly Entry ReadOnlyScenesLocked = new("只读模式 · 场景已锁定", "Read only · Scenes locked");
-    internal static readonly Entry NoScenes = new("没有场景", "No scenes");
+    internal static readonly Entry NoPlaybackDevices = new("请连接耳机或音箱", "Connect headphones or speakers");
+    internal static readonly Entry SelectPlaybackDevice = new("选择播放设备", "Choose an audio output");
+    internal static readonly Entry ReadOnlyScenesLocked = new("只读模式下无法切换场景", "Scene switching is off in read-only mode");
+    internal static readonly Entry NoScenes = new("暂无可用场景", "No scenes available yet");
     internal static readonly Entry ActiveClickToRestore = new("，生效中，点击还原", ", active, click to restore");
-    internal static readonly Entry ServiceOffline = new("后台服务未连接", "Service offline");
+    internal static readonly Entry ServiceOffline = new("暂时无法连接后台服务", "Can't reach background service");
     internal static readonly Entry Service = new("后台服务", "Service");
-    internal static readonly Entry Simulated = new("模拟读数", "Simulated");
+    internal static readonly Entry Simulated = new("模拟数据", "Simulated data");
     internal static readonly Entry Temperature = new("温度走势", "Temperature");
     internal static readonly Entry Open = new("打开", "Open");
     internal static readonly Entry GPU = new("显卡", "GPU");
     internal static readonly Entry CPU = new("处理器", "CPU");
-    internal static readonly Entry TemperatureUnavailable = new("未读取到温度", "Temperature unavailable");
+    internal static readonly Entry TemperatureUnavailable = new("暂时读不到温度", "No temperature readings yet");
 
     // DisplayConsole
-    internal static readonly Entry NotReportedByDisplay = new("显示器未返回此项", "Not reported by display");
+    internal static readonly Entry NotReportedByDisplay = new("暂时读不到这项设置", "This setting is unavailable");
     internal static readonly Entry DisplayInactive = new("显示器未点亮", "Display inactive");
     internal static readonly Entry WaitingForSizeConfirmation = new("正在等待尺寸模式确认", "Waiting for size confirmation");
-    internal static readonly Entry VerifyReadback = new("回读待复验", "Verify readback");
+    internal static readonly Entry VerifyReadback = new("暂时无法确认，请重新读取", "Couldn't verify yet — tap Re-read");
     internal static readonly Entry WindowsControlsThisInHDR = new("HDR 开启时由系统管理", "Windows controls this in HDR");
     internal static readonly Entry DisplayIsReadOnly = new("执一只读", "Read only in Axis");
-    internal static readonly Entry ReadbackUnavailable = new("未取得回读", "Readback unavailable");
+    internal static readonly Entry ReadbackUnavailable = new("暂时读不到设备设置", "Device settings unavailable");
     internal static readonly Entry NotRead = new("未读取", "Not read");
     internal static readonly Entry DisplayConsoleReadOnly = new("只读", "Read only");
     internal static readonly Entry DisplayConsoleUnknown = new("未识别", "Unknown");
     internal static readonly Entry DisplayInactiveWaitingForPictureSettings = new("显示器未点亮，画质参数待读取", "Display inactive. Waiting for picture settings.");
     internal static readonly Entry BrightnessContrastRGB = new("亮度 {0}   ·   对比度 {1}   ·   RGB {2} / {3} / {4}", "Brightness {0}   ·   Contrast {1}   ·   RGB {2} / {3} / {4}");
     internal static readonly Entry PicturePreview = new("画面预览", "Picture preview");
-    internal static readonly Entry ActiveLive = new("已点亮  ·  实时回读", "Active  ·  Live");
+    internal static readonly Entry ActiveLive = new("已点亮  ·  实时更新", "Active  ·  Live");
     internal static readonly Entry PicturePreset = new("画质预设", "Picture preset");
     internal static readonly Entry HighDynamicRange = new("高动态范围", "High dynamic range");
     internal static readonly Entry NotReported = new("未报告", "Not reported");
     internal static readonly Entry HDROn = new("HDR 已开启", "HDR on");
     internal static readonly Entry HDRAvailable = new("HDR 可用", "HDR available");
-    internal static readonly Entry SomeItemsAreReadOnlySeeDetails = new("部分项目暂为只读，可在工程详情中查看原因并重新读取", "Some items are read only. See details to check the cause and read again.");
+    internal static readonly Entry SomeItemsAreReadOnlySeeDetails = new("部分设置暂时只能查看，请打开详情查看原因或重新读取", "Some settings are view-only. Open details to see why or re-read them.");
     internal static readonly Entry DetailsAccessAndDiagnostics = new("工程详情  ·  逐项读写与诊断", "Details  ·  Access and diagnostics");
     internal static readonly Entry Supported = new("支持", "Supported");
     internal static readonly Entry SoundInput = new("声音与输入", "Sound & input");
@@ -504,7 +504,7 @@ internal static partial class Loc
 
     // EqWorkbench
     internal static readonly Entry GraphicEQ = new("图形均衡", "Graphic EQ");
-    internal static readonly Entry ConnectTheReceiverToSeeAudioProfiles = new("声音配置随接收器音频端点提供。连接接收器后自动显示。", "Connect the receiver to see audio profiles for its endpoint.");
+    internal static readonly Entry ConnectTheReceiverToSeeAudioProfiles = new("连接接收器后会自动显示可用的声音配置。", "Connect the receiver to see audio profiles.");
     internal static readonly Entry Value10BandEQ = new("十段图形均衡", "10-band EQ");
     internal static readonly Entry RaiseBand = new("第 {0} 段提高", "Raise band {0}");
     internal static readonly Entry LowerBand = new("第 {0} 段降低", "Lower band {0}");
@@ -520,7 +520,7 @@ internal static partial class Loc
     internal static readonly Entry NotLoaded = new("未加载", "Not loaded");
     internal static readonly Entry AudioProcessing = new("音频处理链", "Audio processing");
     internal static readonly Entry StreamAPO = new("流处理器 APO", "Stream APO");
-    internal static readonly Entry EndpointAPO = new("端点处理器 APO", "Endpoint APO");
+    internal static readonly Entry EndpointAPO = new("音效处理器", "Audio effects processor");
     internal static readonly Entry WindowsSpatialSound = new("Windows 空间音效", "Windows spatial sound");
     internal static readonly Entry EditSaveAndSwitchProfilesHereUniHub = new("均衡器在此编辑、保存和随规则切换，不会注入音频处理器。要让声音实际改变，请导出后在原厂软件中应用。", "Edit, save and switch profiles here. Axis does not inject audio processors. Export your profile and apply it in the vendor app to hear changes.");
     internal static readonly Entry Value10BandEQCurve = new("十段均衡曲线，", "10-band EQ curve,");
@@ -598,25 +598,25 @@ internal static partial class Loc
     internal static readonly Entry FocusSystem = new("主机核心", "System");
     internal static readonly Entry AuxiliaryScreensAccessories = new("副屏与桌面扩展", "Auxiliary screens & accessories");
     internal static readonly Entry MonitorOnly = new("只读监测", "Monitor only");
-    internal static readonly Entry Release = new("暂停接管", "Release");
-    internal static readonly Entry Resume = new("恢复接管", "Resume");
+    internal static readonly Entry Release = new("交还给原厂软件", "Hand back to vendor app");
+    internal static readonly Entry Resume = new("恢复控制", "Resume control");
     internal static readonly Entry FocusMaintenance = new("维护中", "Maintenance");
     internal static readonly Entry Dashboard = new("工作台", "Dashboard");
     internal static readonly Entry Removed = new("已移除", "Removed");
     internal static readonly Entry FocusOffline = new("已离线", "Offline");
-    internal static readonly Entry Released = new("已暂停接管", "Released");
-    internal static readonly Entry VerifySomeReadings = new("部分回读待复验", "Verify some readings");
+    internal static readonly Entry Released = new("已交还原厂软件", "Handed back to vendor app");
+    internal static readonly Entry VerifySomeReadings = new("部分设置暂时无法确认，请重新读取", "Some settings are unverified. Tap Re-read.");
     internal static readonly Entry Reading = new("正在读取", "Reading");
-    internal static readonly Entry Synced = new("硬件同步", "Synced");
+    internal static readonly Entry Synced = new("已同步", "Up to date");
     internal static readonly Entry SyncAgain = new("重新同步", "Sync again");
     internal static readonly Entry FocusReadAgain = new("重新读取 ", "Read again ");
-    internal static readonly Entry ReadbackUnconfirmedControlsPausedReadingAgainDoes = new("{0}回读未确认，已暂停调节。重新读取不会重发设置。", "{0} readback unconfirmed. Controls paused. Reading again does not resend changes.");
+    internal static readonly Entry ReadbackUnconfirmedControlsPausedReadingAgainDoes = new("暂时无法确认{0}，已暂停调节。重新读取不会重复应用设置。", "Couldn't verify {0}. Controls are paused. Re-reading won't apply the settings again.");
     internal static readonly Entry Tuning = new("核心调校", "Tuning");
     internal static readonly Entry ExtrasFirmware = new("扩展与固件", "Extras & firmware");
 
     // HardwareSession
-    internal static readonly Entry AudioRouting = new("音频路由", "Audio routing");
-    internal static readonly Entry AllEndpoints = new("全部端点  →", "All endpoints  →");
+    internal static readonly Entry AudioRouting = new("声音输入与输出", "Audio inputs and outputs");
+    internal static readonly Entry AllEndpoints = new("全部声音设备  →", "All audio devices  →");
     internal static readonly Entry Communications = new("默认通信", "Call default");
     internal static readonly Entry UseForCalls = new("设为通信", "Use for calls");
     internal static readonly Entry DefaultPlayback = new("默认播放", "Default playback");
@@ -650,7 +650,7 @@ internal static partial class Loc
     internal static readonly Entry NoInjectionOrOverlay = new("不注入 · 不叠加", "No injection or overlay");
     internal static readonly Entry KeyboardMouse = new("键鼠输入", "Keyboard & mouse");
     internal static readonly Entry NoSimulatedInput = new("不模拟按键", "No simulated input");
-    internal static readonly Entry SwitchingStudioMonitorsOrDisplaysAndTaking = new("受保护的监听端点请在 Windows 中切换。显示切换与水泵接管每次都需确认。", "Switch protected outputs in Windows. Display changes and pump control require confirmation.");
+    internal static readonly Entry SwitchingStudioMonitorsOrDisplaysAndTaking = new("受保护的监听设备请在 Windows 中切换。显示切换与水泵接管每次都需确认。", "Switch protected outputs in Windows. Display changes and pump control require confirmation.");
     internal static readonly Entry ConflictingProcesses = new("冲突进程雷达", "Conflicting processes");
     internal static readonly Entry NoConflicts = new("无冲突", "No conflicts");
     internal static readonly Entry Items = new("{0} 项", "{0} items");
@@ -658,12 +658,12 @@ internal static partial class Loc
     internal static readonly Entry DataSources = new("采集通道", "Data sources");
     internal static readonly Entry Live = new("实时", "Live");
     internal static readonly Entry BoardSensors = new("主板传感器", "Board sensors");
-    internal static readonly Entry ServiceDisconnected = new("未连接后台服务", "Service disconnected");
-    internal static readonly Entry DaemonDisconnected = new("未连 Daemon", "Daemon disconnected");
+    internal static readonly Entry ServiceDisconnected = new("暂时无法连接后台服务", "Can't reach background service");
+    internal static readonly Entry DaemonDisconnected = new("暂时无法连接后台服务", "Can't reach background service");
     internal static readonly Entry GPUTelemetry = new("显卡遥测", "GPU telemetry");
     internal static readonly Entry HardwareSessionTemperatureUnavailable = new("未读到温度", "Temperature unavailable");
     internal static readonly Entry SystemAudio = new("系统音频", "System audio");
-    internal static readonly Entry Endpoints = new("{0} 个端点", "{0} endpoints");
+    internal static readonly Entry Endpoints = new("{0} 个声音设备", "{0} audio devices");
     internal static readonly Entry DisplaySettings = new("显示器调节", "Display settings");
     internal static readonly Entry DisplayLayout = new("显示布局", "Display layout");
     internal static readonly Entry Outputs = new("{0} 个输出", "{0} outputs");
@@ -673,7 +673,7 @@ internal static partial class Loc
     internal static readonly Entry MaintainAll = new("全局维护", "Maintain all");
     internal static readonly Entry HardwareSessionDevices = new(" 台", " devices");
     internal static readonly Entry ExitMaintenance = new("退出维护", "Exit maintenance");
-    internal static readonly Entry HardwareSessionRelease = new("释放句柄", "Release");
+    internal static readonly Entry HardwareSessionRelease = new("交还给原厂软件", "Hand back to vendor app");
     internal static readonly Entry StartupBaseline = new("本次启动基线", "Startup baseline");
     internal static readonly Entry ReadOnlyRestoreDisabled = new("只读模式 · 已停用还原", "Read only · Restore disabled");
     internal static readonly Entry NoChangesSinceStartup = new("与启动时相比没有差异", "No changes since startup");
@@ -708,7 +708,7 @@ internal static partial class Loc
     internal static readonly Entry AllSensors = new("完整传感器", "All sensors");
     internal static readonly Entry NoBoardLightingInterface = new("主板未提供灯光接口", "No board lighting interface");
     internal static readonly Entry BoardLightingZones = new("主板分区灯光", "Board lighting zones");
-    internal static readonly Entry LightingBusy = new("灯控被占用", "Lighting busy");
+    internal static readonly Entry LightingBusy = new("灯光正由其他软件控制", "Lighting busy");
     internal static readonly Entry Adjustable = new("可调", "Adjustable");
     internal static readonly Entry BoardAuxiliary = new("主板辅助", "Board auxiliary");
     internal static readonly Entry SystemFan = new("系统风扇 ", "System fan ");
@@ -742,29 +742,29 @@ internal static partial class Loc
     internal static readonly Entry AmbientLevel = new("环境音强度", "Ambient level");
     internal static readonly Entry VoiceFocus = new("关注语音", "Voice focus");
     internal static readonly Entry EmphasizeVoicesAndReduceLowFrequencyBackground = new("突出人声频段，减弱环境低频", "Emphasize voices and reduce low-frequency background noise");
-    internal static readonly Entry ConnectTheHeadsetAndReadItsSettings = new("耳机连接并回读后可调节环境音", "Connect the headset and read its settings to adjust ambient sound");
+    internal static readonly Entry ConnectTheHeadsetAndReadItsSettings = new("连接耳机并读取设置后，可调节环境音", "Connect the headset and read its settings to adjust ambient sound");
     internal static readonly Entry SettingsAreSavedSwitchToAmbientMode = new("当前不是环境音模式。调整会保存，切换后可听到变化。", "Settings are saved. Switch to ambient mode to hear changes.");
     internal static readonly Entry Mixer = new("Windows 混音台", "Windows mixer");
     internal static readonly Entry Channels = new("{0} 路", "{0} channels");
     internal static readonly Entry WaitingForReceiver = new("等待接收器", "Waiting for receiver");
-    internal static readonly Entry ConnectTheReceiverToDisplayItsMixer = new("接收器音频端点尚未出现。插入接收器后自动显示混音推子。", "Connect the receiver to display its mixer channels.");
+    internal static readonly Entry ConnectTheReceiverToDisplayItsMixer = new("连接接收器后会自动显示混音滑块。", "Connect the receiver to display its mixer channels.");
     internal static readonly Entry AudioConsole = new("声学控制台", "Audio console");
     internal static readonly Entry MicSidetone = new("麦克风侧音", "Mic sidetone");
     internal static readonly Entry GameChatBalance = new("游戏 / 聊天平衡", "Game / chat balance");
     internal static readonly Entry GameAndChatBalance = new("游戏与聊天平衡", "Game and chat balance");
     internal static readonly Entry MoreGame = new("偏向游戏", "More game");
     internal static readonly Entry MoreChat = new("偏向聊天", "More chat");
-    internal static readonly Entry ItemsWithoutReadbackRemainLocked = new("未取得回读的项目保持锁定", "Items without readback remain locked");
+    internal static readonly Entry ItemsWithoutReadbackRemainLocked = new("暂时无法确认的设置已暂停调节", "Unverified settings are temporarily locked");
     internal static readonly Entry AutoPowerOff = new("自动关机", "Auto power off");
     internal static readonly Entry Never = new("永不", "Never");
     internal static readonly Entry Minutes = new("单位为分钟", "Minutes");
     internal static readonly Entry Volume = new("音量", "Volume");
     internal static readonly Entry Muted = new("已静音", "Muted");
     internal static readonly Entry LiveMicrophone = new("Windows 麦克风", "Windows microphone");
-    internal static readonly Entry HeadsetMicrophoneNotFound = new("尚未找到耳机麦克风端点", "Headset microphone not found");
+    internal static readonly Entry HeadsetMicrophoneNotFound = new("尚未找到耳机麦克风", "Headset microphone not found");
     internal static readonly Entry InputGain = new("输入增益", "Input gain");
     internal static readonly Entry MuteMic = new("麦克风静音", "Mute mic");
-    internal static readonly Entry ChangesTheWindowsRecordingEndpointForAll = new("写入 Windows 录音端点，所有应用同时生效", "Changes the Windows recording endpoint for all apps");
+    internal static readonly Entry ChangesTheWindowsRecordingEndpointForAll = new("更改 Windows 录音设备设置，影响所有应用", "Changes Windows recording device settings for all apps");
 
     // Instruments
     internal static readonly Entry InstrumentsOff = new("熄灭", "Off");
@@ -933,7 +933,7 @@ internal static partial class Loc
 
     // Kit
     internal static readonly Entry Mechanical75 = new("机械 75", "Mechanical 75");
-    internal static readonly Entry DisplayTopology = new("显示拓扑", "Display topology");
+    internal static readonly Entry DisplayTopology = new("屏幕布局", "Display layout");
 
     // LightingStudio
     internal static readonly Entry PowerManagement = new("电源管理", "Power management");
@@ -1005,7 +1005,7 @@ internal static partial class Loc
     internal static readonly Entry CannotBeUndone = new("  ·  {0}无法撤销", "  ·  {0} cannot be undone");
 
     // Live
-    internal static readonly Entry LiveReadOnlyModeKeepsAllSettings = new("当前为真机只读基线模式，所有设置保持不变。使用 --mode=mock 可体验模拟调节。", "Live read-only mode keeps all settings unchanged. Use --mode=mock to try simulated controls.");
+    internal static readonly Entry LiveReadOnlyModeKeepsAllSettings = new("只读模式仅显示设备状态。可在模拟桌台试用调节功能。", "Read-only mode shows device status. Try the controls in simulation.");
     internal static readonly Entry GPUSystem = new("GPU 与平台", "GPU & system");
     internal static readonly Entry AudioVideo = new("音频与显示", "Audio & video");
     internal static readonly Entry LiveDevices = new("设备桌面", "Devices");
@@ -1013,7 +1013,7 @@ internal static partial class Loc
     internal static readonly Entry RetryingAutomaticallyCheckThatTheServiceIs = new("正在自动重试。请确认服务已启动，并使用普通权限打开此窗口。", "Retrying automatically. Check that the service is running and open this window as a standard user.");
     internal static readonly Entry ServiceData = new("服务采集", "Service data");
     internal static readonly Entry LocalData = new("本机采集", "Local data");
-    internal static readonly Entry ReadUnavailable = new("读取不可用  /  ", "Read unavailable  /  ");
+    internal static readonly Entry ReadUnavailable = new("暂时无法读取  /  ", "Unavailable  /  ");
     internal static readonly Entry Power = new("电源", "Power");
     internal static readonly Entry LivePowerPlan = new("电源计划  /  ", "Power plan  /  ");
     internal static readonly Entry GPUUnavailable = new("GPU 不可用", "GPU unavailable");
@@ -1023,12 +1023,12 @@ internal static partial class Loc
     internal static readonly Entry BoardPower = new("板卡瞬时功耗", "Board power");
     internal static readonly Entry Fan1 = new("风扇 1", "Fan 1");
     internal static readonly Entry GPUSettings = new("显卡参数", "GPU settings");
-    internal static readonly Entry LiveReadUnavailable = new("读取不可用", "Read unavailable");
+    internal static readonly Entry LiveReadUnavailable = new("暂时读不到数据", "No readings available");
     internal static readonly Entry PlatformUnavailable = new("未读取到平台信息", "Platform unavailable");
     internal static readonly Entry SensorDataComplete = new("传感器数据完整", "Sensor data complete");
     internal static readonly Entry LimitedPermissionsSomeSensorsUnavailable = new("权限受限 · 部分传感器不可用", "Limited permissions · Some sensors unavailable");
-    internal static readonly Entry PawnIOReadingsUnavailable = new("PawnIO 读数不可用", "PawnIO readings unavailable");
-    internal static readonly Entry PawnIONotReadySensorsLimited = new("PawnIO 未就绪 · 传感器受限", "PawnIO not ready · Sensors limited");
+    internal static readonly Entry PawnIOReadingsUnavailable = new("暂时读不到主板数据", "Board readings unavailable");
+    internal static readonly Entry PawnIONotReadySensorsLimited = new("部分主板传感器暂不可用", "Some board sensors are unavailable");
     internal static readonly Entry SomeSensorsUnavailable = new("部分传感器不可用", "Some sensors unavailable");
     internal static readonly Entry LiveSystem = new("主机平台", "System");
     internal static readonly Entry Details = new("详情  ↗", "Details  ↗");
@@ -1039,18 +1039,18 @@ internal static partial class Loc
     internal static readonly Entry Unavailable = new("不可用", "Unavailable");
     internal static readonly Entry NoInterfaceFound = new(" · 未读取到接口", " · No interface found");
     internal static readonly Entry LiveReadOnly = new("{0}  /  只读", "{0}  /  Read only");
-    internal static readonly Entry NoPlaybackEndpointFound = new("未读取到播放端点", "No playback endpoint found");
+    internal static readonly Entry NoPlaybackEndpointFound = new("暂未找到播放设备", "No audio output found");
     internal static readonly Entry LiveMuted = new("静音 · {0}%", "Muted · {0}%");
     internal static readonly Entry LiveDefault = new("默认  /  ", "Default  /  ");
     internal static readonly Entry DisplayOutputs = new("显示输出", "Display outputs");
-    internal static readonly Entry DDCCIReadOnly = new("DDC/CI  ·  只读", "DDC/CI  ·  Read only");
+    internal static readonly Entry DDCCIReadOnly = new("屏幕设置 · 只读", "Screen settings · Read only");
     internal static readonly Entry NoActiveDisplayFound = new("未读取到活动显示器", "No active display found");
-    internal static readonly Entry DDCCIReadingsUnavailable = new("DDC/CI 读数不可用", "DDC/CI readings unavailable");
-    internal static readonly Entry LiveReadOnlyMode = new("当前为真机只读基线模式", "Live read-only mode");
+    internal static readonly Entry DDCCIReadingsUnavailable = new("暂时读不到屏幕设置，请检查显示器菜单中的 DDC/CI", "Can't read screen settings. Check DDC/CI in the monitor menu.");
+    internal static readonly Entry LiveReadOnlyMode = new("只读模式 · 不会更改设备设置", "Read-only mode · Settings stay unchanged");
     internal static readonly Entry OnlyAvailableOSAndDeviceReadingsAre = new("只采集系统和设备已提供的读数，所有写入命令均被拒绝。", "Only available OS and device readings are collected. All writes are rejected.");
     internal static readonly Entry AboutThisMode = new("查看模式说明", "About this mode");
     internal static readonly Entry ControlPermissions = new("控制权限", "Control permissions");
-    internal static readonly Entry VolumeMuteAndDefaultPlayback = new("音量、静音与默认播放端点", "Volume, mute and default playback");
+    internal static readonly Entry VolumeMuteAndDefaultPlayback = new("音量、静音与默认播放设备", "Volume, mute and default playback");
     internal static readonly Entry BrightnessInputAndLayout = new("亮度、输入源与显示布局", "Brightness, input and layout");
     internal static readonly Entry PowerPlanAndNetworkAdapters = new("电源计划与网卡状态", "Power plan and network adapters");
     internal static readonly Entry MouseHeadset = new("鼠标与耳机", "Mouse & headset");
@@ -1070,16 +1070,16 @@ internal static partial class Loc
 
     // MainWindow
     internal static readonly Entry MainWindowUnavailable = new("未提供", "Unavailable");
-    internal static readonly Entry LiveReadback = new("实时回读", "Live readback");
+    internal static readonly Entry LiveReadback = new("实时更新", "Live updates");
     internal static readonly Entry ReleasedOrUnderMaintenance = new("已暂停接管或维护中", "Released or under maintenance");
-    internal static readonly Entry ExtendedProtocolLocked = new("扩展协议 · 暂锁定", "Extended protocol · Locked");
+    internal static readonly Entry ExtendedProtocolLocked = new("暂不支持调节此项", "This setting can't be adjusted yet");
     internal static readonly Entry ActionFailedRetry = new("操作未完成，请重试  ·  ", "Action failed. Retry  ·  ");
     internal static readonly Entry Seconds = new("{0} 秒", "{0} s");
     internal static readonly Entry DisplaySettingsReverted = new("已自动回退显示设置", "Display settings reverted");
     internal static readonly Entry CPUPower = new("处理器功耗", "CPU power");
     internal static readonly Entry GPUPower = new("显卡功耗", "GPU power");
     internal static readonly Entry MainWindowVRM = new("供电", "VRM");
-    internal static readonly Entry WaitingForHardware = new("等待硬件连接", "Waiting for hardware");
+    internal static readonly Entry WaitingForHardware = new("请连接设备，或先体验模拟桌台", "Connect a device or try the simulated desktop");
     internal static readonly Entry Desktop = new("桌面", "Desktop");
     internal static readonly Entry Safety = new("安全", "Safety");
     internal static readonly Entry MainWindowReadOnly = new("只读模式", "Read only");
@@ -1092,18 +1092,18 @@ internal static partial class Loc
     internal static readonly Entry SwitchToDarkMode = new("切换到深色", "Switch to dark mode");
     internal static readonly Entry InterfaceLanguage = new("语言", "Language");
     internal static readonly Entry LanguageName = new("简体中文", "English");
-    internal static readonly Entry ServiceReadOnly = new("服务只读", "Service read only");
-    internal static readonly Entry Sandbox = new("模拟沙盒", "Sandbox");
+    internal static readonly Entry ServiceReadOnly = new("只读模式", "Read only");
+    internal static readonly Entry Sandbox = new("模拟桌台", "Simulation");
     internal static readonly Entry Tools = new("工具", "Tools");
     internal static readonly Entry Alerts = new("，{0} 项告警", ", {0} alerts");
     internal static readonly Entry ServiceNeedsAttention = new("，后台服务需要查看", ", service needs attention");
     internal static readonly Entry MainWindowFirmwareMaintenance = new("，固件维护中", ", firmware maintenance");
-    internal static readonly Entry DevicesNeedVerification = new("{0} 台设备回读待复验", "{0} devices need verification");
+    internal static readonly Entry DevicesNeedVerification = new("{0} 台设备的设置暂时无法确认，请重新读取", "Settings on {0} devices need checking. Tap Re-read.");
     internal static readonly Entry ServiceOrSomeReadingsUnavailable = new("后台服务或部分读数不可用", "Service or some readings unavailable");
-    internal static readonly Entry DriversConflictsAndVerification = new("驱动、冲突与写入回读", "Drivers, conflicts and verification");
+    internal static readonly Entry DriversConflictsAndVerification = new("驱动状态、软件占用与设置核对", "Drivers, app conflicts and settings checks");
     internal static readonly Entry AllDevicesUnderMaintenance = new("全部设备维护中", "All devices under maintenance");
     internal static readonly Entry UnderMaintenance = new(" 维护中", " under maintenance");
-    internal static readonly Entry ReleaseDevicesForTheVendorApp = new("释放句柄，让出给原厂软件", "Release devices for the vendor app");
+    internal static readonly Entry ReleaseDevicesForTheVendorApp = new("交还给原厂软件", "Hand back to vendor app");
     internal static readonly Entry BatteryOverlay = new("悬浮电量", "Battery overlay");
     internal static readonly Entry VisibleClickToClose = new("正在显示，点击关闭", "Visible. Click to close.");
     internal static readonly Entry AlwaysOnTopHiddenInFullScreen = new("桌面置顶小窗，全屏时自动隐藏", "Always on top. Hidden in full screen.");
@@ -1120,8 +1120,8 @@ internal static partial class Loc
     internal static readonly Entry WritingChanges = new("正在逐项写入", "Writing changes");
     internal static readonly Entry Stop = new("停止", "Stop");
     internal static readonly Entry Cancel = new("取消", "Cancel");
-    internal static readonly Entry ReleasingTheHandleStopsWritesSavedOnboard = new("释放句柄后停止写入，已保存的板载配置保留。", "Releasing the handle stops writes. Saved onboard settings remain.");
-    internal static readonly Entry ReacquireThisDevice = new("重新获取此设备的句柄。", "Reacquire this device.");
+    internal static readonly Entry ReleasingTheHandleStopsWritesSavedOnboard = new("交还后，执一将停止更改设备，保存在设备上的设置会保留。", "Axis will stop changing this device. Settings saved on the device will stay in place.");
+    internal static readonly Entry ReacquireThisDevice = new("允许执一重新控制此设备。", "Allow Axis to control this device again.");
     internal static readonly Entry MainWindowMaintenance = new("  ·  维护中", "  ·  Maintenance");
     internal static readonly Entry MainWindowDevices = new("{0}   ·   {1} 台", "{0}   ·   {1} devices");
     internal static readonly Entry ToggleSelection = new("切换所选范围", "Toggle selection");
@@ -1167,7 +1167,7 @@ internal static partial class Loc
     internal static readonly Entry PointerButtonsSignalQuality = new("信号质量", "Signal quality");
     internal static readonly Entry MouseFirmware = new("鼠标固件", "Mouse firmware");
     internal static readonly Entry FirmwareVersionsAreReadOnlyNoUpgrades = new("固件信息只读，不提供升级入口。", "Firmware versions are read only. No upgrades available here.");
-    internal static readonly Entry NoLEDReadbackWakeTheMouseAnd = new("尚未取得三颗指示灯的回读，唤醒鼠标后重试", "No LED readback. Wake the mouse and retry.");
+    internal static readonly Entry NoLEDReadbackWakeTheMouseAnd = new("暂时读不到指示灯状态，请唤醒鼠标后重新读取", "Wake the mouse and re-read the indicator lights");
     internal static readonly Entry AutoSleep = new("自动休眠", "Auto sleep");
     internal static readonly Entry Min = new("{0} 分钟", "{0} min");
     internal static readonly Entry PointerButtonsLowBattery = new("低电阈值", "Low battery");
@@ -1276,7 +1276,7 @@ internal static partial class Loc
     // Safety
     internal static readonly Entry LiveReadOnlySceneWritesLocked = new("真机只读模式 · 场景写入已锁定", "Live read only · Scene writes locked");
     internal static readonly Entry SafetyScenes = new("{0} 个场景", "{0} scenes");
-    internal static readonly Entry AwaitingBrightnessLocked = new("亮度待回读 · 已锁定", "Awaiting brightness · Locked");
+    internal static readonly Entry AwaitingBrightnessLocked = new("暂时无法确认亮度，已暂停调节", "Brightness unverified. Adjustments paused.");
     internal static readonly Entry TVOnlyConfirmIn15S = new("电视单屏 · 15 秒确认", "TV only · Confirm in 15 s");
     internal static readonly Entry SlowerPollingAndNoTransitionsHardwareCooling = new("减缓轮询，关闭过渡动效。保留硬件散热策略。", "Slower polling and no transitions. Hardware cooling policies stay active.");
     internal static readonly Entry RestoreSceneBaseline = new("还原场景基线", "Restore scene baseline");
@@ -1284,7 +1284,7 @@ internal static partial class Loc
     internal static readonly Entry DeviceOfflineExitScene = new("设备已离线 · 退出场景", "Device offline · Exit scene");
     internal static readonly Entry ForegroundGameRules = new("游戏场景规则", "Game scene rules");
     internal static readonly Entry AutoReload = new("规则自动重载", "Auto reload");
-    internal static readonly Entry ApplyWhenTheGameEntersTheForeground = new("游戏进入前台时应用，离开时还原未手动修改的设置。切换显示拓扑需手动确认。", "Apply when the game enters the foreground. On exit, restore settings you did not change. Display changes require confirmation.");
+    internal static readonly Entry ApplyWhenTheGameEntersTheForeground = new("游戏进入前台时应用，离开时还原未手动修改的设置。切换屏幕布局需手动确认。", "Apply when the game enters the foreground. On exit, restore settings you did not change. Display changes require confirmation.");
     internal static readonly Entry SafetyUnavailable = new("当前不可用", "Unavailable");
     internal static readonly Entry PowerLimitW = new("功耗墙 · {0} W", "Power limit · {0} W");
     internal static readonly Entry CoolingPriorityChannel = new("散热优先 · {0} / 通道 {1}", "Cooling priority · {0} / Channel {1}");
@@ -1292,7 +1292,7 @@ internal static partial class Loc
     internal static readonly Entry BoardLightsOff = new("主板熄灯", "Board lights off");
     internal static readonly Entry SafetyAdjust = new("调节", "Adjust");
     internal static readonly Entry SafetyMonitor = new("显示器 · {0} {1}", "Monitor · {0} {1}");
-    internal static readonly Entry AudioEndpoint = new("音频端点", "Audio endpoint");
+    internal static readonly Entry AudioEndpoint = new("声音设备", "Audio device");
     internal static readonly Entry SafetyMute = new(" · 静音", " · Mute");
     internal static readonly Entry SafetySetDefault = new(" · 设为默认", " · Set default");
     internal static readonly Entry LightingOff = new("灯光关闭", "Lighting off");
@@ -1335,12 +1335,12 @@ internal static partial class Loc
     internal static readonly Entry StudioUnmute = new("取消静音", "Unmute");
     internal static readonly Entry StudioMuted = new("，已静音", ", muted");
     internal static readonly Entry StudioMute = new("，静音", ", mute");
-    internal static readonly Entry NoAudioRoutes = new("没有音频路由", "No audio routes");
+    internal static readonly Entry NoAudioRoutes = new("暂未找到声音设备", "No audio devices found");
     internal static readonly Entry DefaultSwitchingOn = new("默认切换已启用", "Default switching on");
     internal static readonly Entry EnableDefaultSwitching = new("启用默认切换", "Enable default switching");
-    internal static readonly Entry PatchPanel = new("跳线盘  →", "Patch panel  →");
+    internal static readonly Entry PatchPanel = new("声音设置  →", "Audio settings  →");
     internal static readonly Entry StudioMonitorsConfirmAbove80AndWhen = new("监听音量调高至 80% 以上将弹出高音量防误触确认，80% 不是音量上限。监听设备请在 Windows 声音设置中切换。", "Raising monitor volume above 80% requires confirmation. This is not a limit. Switch monitors in Windows Sound settings.");
-    internal static readonly Entry NoDisplayOutputs = new("没有显示输出", "No display outputs");
+    internal static readonly Entry NoDisplayOutputs = new("暂未找到显示器", "No displays found");
     internal static readonly Entry StudioActive = new("{0} / {1} 已点亮", "{0} / {1} active");
     internal static readonly Entry Primary = new("主屏", "Primary");
     internal static readonly Entry SingleDisplayRevertsIn15SecondsUnless = new("单屏预设  ·  15 秒内未确认将自动回退", "Single display  ·  Reverts in 15 seconds unless confirmed");

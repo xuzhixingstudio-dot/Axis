@@ -3,7 +3,9 @@
 param(
     # Check an existing directory without publishing, compiling or launching any binaries.
     [Parameter(Mandatory, ParameterSetName = 'Validate')]
-    [string]$ValidateOnly
+    [string]$ValidateOnly,
+    [Parameter(ParameterSetName = 'Validate')]
+    [switch]$InstallerPayload
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -14,6 +16,9 @@ function Assert-UniHubPayload([string]$Directory) {
     if (!$folder.PSIsContainer -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw "Expected a plain package directory: $Directory"
     }
+    $setupFiles = 'UniHub.SetupHelper.exe','UniHub.SetupHelper.dll','UniHub.SetupHelper.runtimeconfig.json',
+        'UniHub.SetupHelper.deps.json','install-daemon.ps1','uninstall-daemon.ps1'
+    $manifest = 'UniHub.SetupHelper.sha256'
     $count = 0
     $pending = [Collections.Generic.Stack[string]]::new()
     $pending.Push($folder.FullName)
@@ -22,6 +27,11 @@ function Assert-UniHubPayload([string]$Directory) {
             if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
                 $item.Name -match '^(InpOutx64|RAMSPDToolkit|HAWK)|WinRing0|MsIo|NTIOLib|WebView2|\.pdb$') {
                 throw "Forbidden installer artifact: $($item.FullName)"
+            }
+            if (($item.Name -match '^UniHub\.SetupHelper' -or $item.Name -in 'install-daemon.ps1','uninstall-daemon.ps1') -and
+                (!$InstallerPayload -or $item.PSIsContainer -or $item.DirectoryName -ne $folder.FullName -or
+                 ($item.Name -cnotin $setupFiles -and $item.Name -cne $manifest))) {
+                throw "Unexpected setup artifact: $item"
             }
             if ($item.PSIsContainer) { $pending.Push($item.FullName) }
             else { $count++ }
@@ -61,10 +71,22 @@ function Assert-UniHubPayload([string]$Directory) {
             }
         }
     }
+    if ($InstallerPayload) { $required += $setupFiles + $manifest }
     foreach ($name in $required) {
         $file = Join-Path $Directory $name
         if (!(Test-Path -LiteralPath $file -PathType Leaf) -or !(Get-Item -LiteralPath $file).Length) {
             throw "Missing or empty installer dependency: $file"
+        }
+    }
+    if ($InstallerPayload) {
+        $lines = @(Get-Content -LiteralPath (Join-Path $Directory $manifest) -Encoding Ascii)
+        if ($lines.Count -ne $setupFiles.Count) { throw 'Invalid setup manifest' }
+        foreach ($name in $setupFiles) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path $Directory $name) -Algorithm SHA256).Hash
+            if ("$hash  $name" -cnotin $lines -or ($name.EndsWith('.ps1') -and
+                $hash -ne (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot $name)).Hash)) {
+                throw "Changed setup dependency: $name"
+            }
         }
     }
     & (Join-Path $PSScriptRoot 'validate-protocols.ps1') -Directory $Directory
@@ -92,7 +114,8 @@ function Assert-UniHubPayload([string]$Directory) {
             throw "Missing or changed PawnIO protocol file: $name"
         }
     }
-    Write-Output "Payload OK: $count files, three apphosts, Win2D and interop, pinned LHM and SmbusPIIX4 SHA-256, 0 forbidden artifacts."
+    $hosts = if ($InstallerPayload) { 4 } else { 3 }
+    Write-Output "Payload OK: $count files, $hosts apphosts, Win2D and interop, pinned LHM and SmbusPIIX4 SHA-256, 0 forbidden artifacts."
 }
 
 function Assert-UniHubRecipe {
@@ -100,17 +123,21 @@ function Assert-UniHubRecipe {
     foreach ($required in 'AppId=UniHub','AppName=Axis','AppVersion={#AppVersion}','PrivilegesRequired=admin','DefaultDirName={autopf}\UniHub',
         'SetupIconFile=..\assets\brand\axis.ico','UninstallDisplayIcon={app}\UniHub.Host.exe',
         'ArchitecturesInstallIn64BitMode=x64os','OutputBaseFilename=Axis-Setup-{#AppVersion}','DiskSpanning=no',
-        'Source: "{#PortableDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs',
-        'Name: "service";','Name: "agent";','{commonstartup}\UniHub SessionAgent.lnk',
+        'Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs',
+        'Name: "service"; Description: "{cm:Service}"; Flags: unchecked checkedonce; Check: not DaemonInstalled',
+        'Name: "removeservice"; Description: "{cm:RemoveService}"; Flags: unchecked dontinheritcheck; Check: CanRemoveDaemon',
+        'Name: "agent";','{commonstartup}\UniHub SessionAgent.lnk',
+        'Name: "{commonprograms}\{cm:Demo}"; Filename: "{app}\UniHub.Host.exe"; Parameters: "--mode=mock"',
+        'Flags: postinstall nowait skipifsilent runasoriginaluser unchecked',
         'Name: "{commonstartup}\Axis SessionAgent"; Filename: "{app}\UniHub.SessionAgent.exe"',
         'install-daemon.ps1','uninstall-daemon.ps1','usUninstall','UniHubSessionAgent',
-        'ChineseSimplified.isl','Default.isl','PrepareToInstall','-PrepareUpgrade') {
+        'ChineseSimplified.isl','Default.isl','PrepareToInstall','-PrepareUpgrade','-VerifySetup {#SetupDigest}') {
         if (!$recipe.Contains($required)) { throw "Missing UniHub.iss directive: $required" }
     }
     foreach ($script in 'install-daemon.ps1','uninstall-daemon.ps1') {
         if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $script) -PathType Leaf)) { throw "Missing $script" }
     }
-    Write-Output "UniHub.iss static checks OK: Axis-Setup, protected x64 target, recursive payload, service and logon tasks, uninstall."
+    Write-Output "UniHub.iss static checks OK: Axis-Setup, protected x64 target, recursive payload, opt-in service, demo shortcut, original-user launch, logon tasks, uninstall."
 }
 
 function Find-InnoCompiler {
@@ -158,9 +185,10 @@ $base = "Axis-Setup-$version-$(Get-Date -Format 'HHmmssfff')"
 $setup = Join-Path $output "$base.exe"
 if (Test-Path -LiteralPath $setup) { throw "Output already exists: $setup" }
 $payload = Join-Path $root ("temp\installer-" + [guid]::NewGuid().ToString('N'))
-& (Join-Path $PSScriptRoot 'publish-portable.ps1') -OutputDirectory $payload
+& (Join-Path $PSScriptRoot 'publish-portable.ps1') -OutputDirectory $payload -InstallerPayload
+$digest = (Get-FileHash -LiteralPath (Join-Path $payload 'UniHub.SetupHelper.sha256')).Hash
 [IO.Directory]::CreateDirectory($output) | Out-Null
-& $compiler "/DPortableDir=$payload" "/DAppVersion=$version" "/O$output" "/F$base" $iss
+& $compiler "/DPayloadDir=$payload" "/DSetupDigest=$digest" "/DAppVersion=$version" "/O$output" "/F$base" $iss
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 $size = (Get-Item -LiteralPath $setup).Length
 if ($size -le 0) { throw 'Empty installer' }

@@ -58,7 +58,7 @@ internal static partial class Loc
     internal static readonly Entry DataPump40Minimum = new("水泵 · 40% 下限", "Pump · 40% minimum");
     internal static readonly Entry DataTemperatureValid = new("温度有效", "Temperature valid");
     internal static readonly Entry DataLightingAndSensorsMayBeBusy = new("灯效与传感器可能被占用", "Lighting and sensors may be busy");
-    internal static readonly Entry DataVersionOKReleaseBeforeMaintenance = new("版本正常 · 维护前请释放句柄", "Version OK · Release before maintenance");
+    internal static readonly Entry DataVersionOKReleaseBeforeMaintenance = new("版本正常 · 维护前请交还给原厂软件", "Version OK · Hand back to the vendor app before maintenance");
     internal static readonly Entry DataGpuUnknown = new("GPU 型号不可用", "GPU model unavailable");
     internal static readonly Entry DataWindowsLighting = new("Windows 动态光效", "Windows Dynamic Lighting");
     internal static readonly Entry DataDiscreteGPU = new("独立显卡", "Discrete GPU");
@@ -73,13 +73,13 @@ internal static partial class Loc
     internal static readonly Entry MouseSleeping = new("鼠标休眠", "Mouse asleep");
     internal static readonly Entry HeadsetWaiting = new("耳机未连接，等待耳机开机", "Waiting for headset power");
     internal static readonly Entry RadioPending = new("链路待读取", "Waiting for link status");
-    internal static readonly Entry DaemonStale = new("Daemon 已过期", "Stale daemon data");
+    internal static readonly Entry DaemonStale = new("后台数据已过期", "Background data is out of date");
     internal static readonly Entry DataExpired = new("上次设备状态已过期", "Last device data expired");
-    internal static readonly Entry DaemonMissing = new("未检测到执一后台服务", "Axis background service not found");
-    internal static readonly Entry DaemonDenied = new("Daemon 拒绝访问，请检查会话和程序权限", "Daemon access denied. Check session and app permissions.");
-    internal static readonly Entry DaemonProtocol = new("Daemon 协议或版本不匹配", "Daemon protocol or version mismatch");
-    internal static readonly Entry DaemonTimeout = new("Daemon 连接超时", "Daemon connection timed out");
-    internal static readonly Entry DaemonLost = new("Daemon 连接中断", "Daemon connection lost");
+    internal static readonly Entry DaemonMissing = new("暂时无法连接后台服务", "Can't reach background service");
+    internal static readonly Entry DaemonDenied = new("无法访问后台服务，请检查登录账户和应用权限", "Access denied. Check your signed-in account and app permissions.");
+    internal static readonly Entry DaemonProtocol = new("后台服务与应用版本不兼容", "The background service and app are incompatible");
+    internal static readonly Entry DaemonTimeout = new("连接后台服务超时", "Background service connection timed out");
+    internal static readonly Entry DaemonLost = new("与后台服务的连接已中断", "Lost connection to the background service");
     internal static readonly Entry ThermalExpired = new("热控读数已过期，请重新连接", "Cooling readings expired. Reconnect to continue.");
     internal static readonly Entry ManualRunning = new("手动 · 运行", "Manual · Running");
     internal static readonly Entry ManualStopped = new("手动 · 未检测到转速", "Manual · No speed detected");
@@ -116,7 +116,7 @@ internal static partial class Loc
     internal static readonly Entry DataLocalEQUpdatedAudioProcessorsUnchanged = new("已更新本地 EQ 配置，未写入音频处理器。", "Local EQ updated. Audio processors unchanged.");
     internal static readonly Entry DataTheTVAcknowledgedTheNotification = new("电视已应答通知请求。", "The TV acknowledged the notification.");
     internal static readonly Entry DataWakePacketSentPowerStateUnverified = new("已发送唤醒包，未验证设备是否开机。", "Wake packet sent. Power state unverified.");
-    internal static readonly Entry DataWriteOrReadbackFailedAffectedSettings = new("写入或回读失败，已锁定受影响项目。", "Write or readback failed. Affected settings locked.");
+    internal static readonly Entry DataWriteOrReadbackFailedAffectedSettings = new("暂时无法确认更改，相关设置已暂停调节，请重新读取。", "Couldn't verify the changes. Affected controls are paused. Tap Re-read.");
     internal static readonly Entry DataWaitingForPermission = new("待授权", "Waiting for permission");
     internal static readonly Entry DataIncompleteInterface = new("接口不完整", "Incomplete interface");
     internal static readonly Entry DataAvailable = new("可用", "Available");
@@ -142,6 +142,12 @@ internal static partial class Loc
     internal static readonly Entry DataMixing = new("监听混音", "Mixing");
     internal static readonly Entry DataLivingRoomCinema = new("客厅影院", "Cinema");
     internal static readonly Entry DataStreaming = new("远程串流", "Streaming");
+    internal static readonly Entry DataPeripheral = new("外设", "peripheral");
+    internal static readonly Entry DataAudioDevice = new("音频设备", "audio device");
+    internal static readonly Entry DataLightingController = new("灯光控制器", "Lighting controller");
+    internal static readonly Entry DataAddNetworkTv = new("添加网络电视", "Add a network TV");
+    internal static readonly Entry DataUnconfiguredTv = new("网络电视 · 未配置", "Network TV · Not set up");
+    internal static readonly Entry DataUnpairedTv = new("网络电视 · 待配对", "Network TV · Pairing pending");
 
     internal static readonly Entry ReportSavedTo = new("脱敏硬件报告已导出至", "Redacted hardware report saved to");
 
@@ -149,6 +155,7 @@ internal static partial class Loc
     {
         Entry[] known =
         [
+            DataLightingController, DataAddNetworkTv, DataUnconfiguredTv, DataUnpairedTv,
             DataMaxPerformance, DataBalancedDualCCD, DataQuiet, DataDay, DataNight,
             DataCinema, DataShooterFPS, DataMixingStudio, DataCinemaOLED, DataStreamingStealth,
             DataWhite, DataBlack, DataLavaRed, DataBlackAndGold, Data245InMode,
@@ -162,7 +169,7 @@ internal static partial class Loc
             DataTemperatureValid, DataLightingAndSensorsMayBeBusy, DataVersionOKReleaseBeforeMaintenance, DataGpuUnknown, DataWindowsLighting, DataDiscreteGPU, DataCheckCompetitionRulesOnboardSOCDCan,
             DataWirelessController, DataRedGain, DataGreenGain, DataHeadsetAndDisplayConflict, DataHeadsetMicrophone,
             ReceiverOnline, MouseSleeping, HeadsetWaiting, RadioPending,
-            DaemonStale, DataExpired, DaemonMissing, DaemonDenied, DaemonProtocol, DaemonTimeout, DaemonLost,
+            DaemonStale, DataExpired, DaemonDenied, DaemonProtocol, DaemonTimeout, DaemonLost,
             ThermalExpired, ManualRunning, ManualStopped, ManualUnknown, AutoUnknown,
             DataFootsteps, DataAutoRunning, DataAutoZeroRPM, DataChipsetHeatsink, DataBlueGain,
             DataSurfaceCalibration, DataOverheatProtection, DataSpeedFeedback, DataLightweightGamingMouse, DataHeartbeat,
@@ -194,8 +201,24 @@ internal static partial class Loc
     internal static string FinishLabel(ColorwayOption option) =>
         English && option.LabelEn is { } english ? english : Reported(option.Label);
 
+    // Host fallback names combine a product prefix with a generic device type.
+    internal static string DeviceLabel(string name)
+    {
+        if (!English) return name;
+        if (Labels.Value.TryGetValue(name, out var label)) return label;
+        var space = name.LastIndexOf(' ');
+        if (space <= 0) return name;
+        var suffix = name[(space + 1)..];
+        if (suffix == TV.Zh) return name[..(space + 1)] + TV.En;
+        if (space != name.IndexOf(' ')) return name;
+        var kind = suffix == DataPeripheral.Zh ? DataPeripheral.En : suffix == DataAudioDevice.Zh ? DataAudioDevice.En :
+            suffix == Mouse.Zh ? Mouse.En : suffix == KeyboardRail.Zh ? KeyboardRail.En : null;
+        return kind == null ? name : name[..(space + 1)] + kind;
+    }
+
     internal static string Reported(string text)
     {
+        if (HumanMessage(text) is { } message) return message.Text;
         if (!English || !text.Any(c => c is >= '\u3400' and <= '\u9fff')) return text;
         if (Labels.Value.TryGetValue(text, out var label)) return label;
         var parts = text.Split(' ', 2);

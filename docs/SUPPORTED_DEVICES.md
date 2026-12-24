@@ -2,7 +2,7 @@
 
 > 由 [生成脚本](../scripts/generate-supported-devices.ps1) 生成。请修改源数据。 / Generated from repository data. Edit the sources.
 
-**8 协议包 / packs** · **29 规则 / rules** · **15 适配器清单 / manifests** · **10 官方入口 / support entries**
+**8 协议包 / packs** · **29 规则 / rules** · **16 适配器清单 / manifests** · **10 官方入口 / support entries**
 
 Tier 1 为标有实机证据的包中精确匹配的规则。Tier 2 按族或掩码匹配。Tier 3 为未标实测的精确识别规则。分级只描述[协议包](OPEN_SOURCE_PACK_SPEC.md)，不代表适配器的完整实测范围。
 
@@ -62,6 +62,7 @@ Tier 1 lists exact rules from packs marked as hardware-tested. Tier 2 uses famil
 | --- | --- | --- |
 | [BoardRgbVendors](../src/adapters/UniHub.Adapter.BoardRgbVendors/manifest.json) | 048D:5702 &#183; 048D:8297 &#183; 0B05:18F3 &#183; 0B05:1939 &#183; 0B05:19AF &#183; 0B05:1AA6 &#183; 0B05:1BED | rgb &#183; 只读发现 / Read-only discovery &#183; 离线 / Offline |
 | [GamepadHid](../src/adapters/UniHub.Adapter.GamepadHid/manifest.json) | DualSense Edge 054C:0DF2 | 离线 / Offline |
+| [GenericGpu](../src/adapters/UniHub.Adapter.GenericGpu/manifest.json) | AMD (PCI 1002) / Intel (PCI 8086) &#183; D3DKMT | Telemetry &#183; 只读发现 / Read-only discovery &#183; 离线 / Offline |
 | [HeadsetHid](../src/adapters/UniHub.Adapter.HeadsetHid/manifest.json) | INZONE H9 II 054C:0FA8 | 包 / Pack &#183; anc, audioBalance, battery, powerManagement, sidetone |
 | [LiveScreenGuard](../src/adapters/UniHub.Adapter.LiveScreenGuard/manifest.json) | TCOMAS LX800 1A2C:151D &#183; MSI Dynamic Dashboard III 0DB0:84DF &#183; Ulanzi 2207:0019 | UniHub in-memory RGB24 preview only |
 | [LogitechHidpp](../src/adapters/UniHub.Adapter.LogitechHidpp/manifest.json) | Logitech HID++ 2.0 | battery, dpi, pollingRate &#183; 只读发现 / Read-only discovery &#183; 离线 / Offline |

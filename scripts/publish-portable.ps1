@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot ("..\exports\{0}-Axis-win-x64" -f (Get-Date -Format 'yyyyMMdd-HHmmss')))
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot ("..\exports\{0}-Axis-win-x64" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))),
+    [switch]$InstallerPayload
 )
 $ErrorActionPreference = 'Stop'
 
@@ -10,6 +11,7 @@ if (Test-Path -LiteralPath $destination) { throw "Output already exists: $destin
 $stage = "$destination.$([guid]::NewGuid().ToString('N')).partial"
 [IO.Directory]::CreateDirectory($stage) | Out-Null
 $projects = 'UniHub.Daemon','UniHub.SessionAgent','UniHub.Host'
+if ($InstallerPayload) { $projects += 'UniHub.SetupHelper' }
 foreach ($name in $projects) {
     $project = Join-Path $PSScriptRoot "..\src\$name\$name.csproj"
     $targetDir = & dotnet publish $project -c Release -r win-x64 --self-contained true -o $stage -p:DebugType=None -p:DebugSymbols=false -getProperty:TargetDir
@@ -18,7 +20,7 @@ foreach ($name in $projects) {
         if (!(Test-Path -LiteralPath (Join-Path $stage 'protocols/firmware/catalog.json') -PathType Leaf)) {
             throw 'Host publish is missing protocols/firmware/catalog.json'
         }
-        foreach ($adapter in 'UniHub.Adapter.LogitechHidpp','UniHub.Adapter.QmkVia','UniHub.Adapter.BoardRgbVendors') {
+        foreach ($adapter in 'UniHub.Adapter.LogitechHidpp','UniHub.Adapter.QmkVia','UniHub.Adapter.BoardRgbVendors','UniHub.Adapter.GenericGpu') {
             if (!(Test-Path -LiteralPath "$PSScriptRoot/../src/adapters/$adapter/$adapter.csproj")) { continue }
             foreach ($file in "$adapter.dll","$adapter/manifest.json") {
                 if (!(Test-Path -LiteralPath (Join-Path $stage $file) -PathType Leaf)) { throw "Missing $file" }
@@ -69,7 +71,18 @@ foreach ($component in 'WinUI','Base') {
         Copy-Item -LiteralPath $source -Destination (Join-Path $licenses.FullName "$component-$file")
     }
 }
+if ($InstallerPayload) {
+    foreach ($script in 'install-daemon.ps1','uninstall-daemon.ps1') {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $script) -Destination $stage
+    }
+    $files = 'UniHub.SetupHelper.exe','UniHub.SetupHelper.dll','UniHub.SetupHelper.runtimeconfig.json',
+        'UniHub.SetupHelper.deps.json','install-daemon.ps1','uninstall-daemon.ps1'
+    $files | ForEach-Object {
+        "$((Get-FileHash -LiteralPath (Join-Path $stage $_) -Algorithm SHA256).Hash)  $_"
+    } | Set-Content -LiteralPath (Join-Path $stage 'UniHub.SetupHelper.sha256') -Encoding Ascii
+}
 # One gate for both formats, including pinned modules, Win2D, PRI, licenses and forbidden files.
-& (Join-Path $PSScriptRoot 'build-installer.ps1') -ValidateOnly $stage
+& (Join-Path $PSScriptRoot 'build-installer.ps1') -ValidateOnly $stage -InstallerPayload:$InstallerPayload
 [IO.Directory]::Move($stage, $destination)
-Write-Output "Portable package: $destination"
+if ($InstallerPayload) { Write-Output "Installer payload: $destination" }
+else { Write-Output "Portable package: $destination" }

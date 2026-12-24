@@ -1,0 +1,26 @@
+{
+  "id": "UniHub.Adapter.GenericGpu",
+  "version": 1,
+  "vendor": "Generic GPU",
+  "category": "Gpu",
+  "probe": "UniHub.Adapter.GenericGpu.Probe",
+  "driver": "UniHub.Adapter.GenericGpu.Driver",
+  "access": "Read",
+  "hardwareReportsEnabled": true,
+  "writeLocked": true,
+  "ids": [],
+  "capabilities": [
+    {
+      "id": "Telemetry",
+      "access": "Read"
+    }
+  ],
+  "integrity": {
+    "algorithm": "SHA-256",
+    "source": "host-signed catalog",
+    "requiredBeforeLoad": true
+  },
+  "platform": "windows",
+  "verifiedOnHardware": false,
+  "model": "AMD (PCI 1002) / Intel (PCI 8086) · D3DKMT"
+}

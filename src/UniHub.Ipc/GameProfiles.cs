@@ -43,7 +43,12 @@ public sealed partial class UnifiedLiveHubClient
                 if (device is not { Connected: true, Handle: HandleState.Acquired } ||
                     device.Capabilities.GetValueOrDefault(after.Change.Id) is not { Access: Access.ReadWrite, Health: Health.Healthy } ||
                     ProfileValue(after) is not { } actual) continue;
-                if (SameProfile(actual, after.Change) && !(await Dispatch(before).ConfigureAwait(false)).Success) continue;
+                if (SameProfile(actual, after.Change))
+                {
+                    var reply = await Dispatch(before).ConfigureAwait(false);
+                    if (!reply.Success || ProfileValue(before) is not { } restored ||
+                        !SameProfile(restored, before.Change)) continue;
+                }
                 lock (history) gameUndo.Remove(entry);
             }
             finally { operation.Release(); }
@@ -59,12 +64,14 @@ public sealed partial class UnifiedLiveHubClient
 
     private async Task<HubSnapshot> FollowProfile(string? process)
     {
+        if (local.Frozen) return current!;
         bool first = !observedProcess;
         observedProcess = true;
         if (current!.GlobalMaintenance || current.DisplayConfirmationDeadline != null ||
             !retryProfile && string.Equals(lastProcess, process, StringComparison.OrdinalIgnoreCase)) return current;
         if (first) { lastProcess = process; return current; }
         retryProfile = !await UndoProfile().ConfigureAwait(false);
+        if (local.Frozen) return current;
         if (retryProfile) return ProfileWarning("游戏配置未完整恢复，等待重试");
         lastProcess = process;
         var rule = current.Devices.GetValueOrDefault("audio")?.Find<GameAudio>()?.Rules.FirstOrDefault(r =>

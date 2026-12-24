@@ -46,6 +46,12 @@
     <ProjectReference Include="../adapters/UniHub.Adapter.HeadsetHid/UniHub.Adapter.HeadsetHid.csproj" />
   </ItemGroup>
   <Import Project="OptionalHid.props" />
+  <PropertyGroup Condition="Exists('../adapters/UniHub.Adapter.GenericGpu/UniHub.Adapter.GenericGpu.csproj')">
+    <DefineConstants>$(DefineConstants);GENERIC_GPU</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('../adapters/UniHub.Adapter.GenericGpu/UniHub.Adapter.GenericGpu.csproj')">
+    <ProjectReference Include="../adapters/UniHub.Adapter.GenericGpu/UniHub.Adapter.GenericGpu.csproj" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../adapters/UniHub.Adapter.BoardRgbVendors/UniHub.Adapter.BoardRgbVendors.csproj"
                       Condition="Exists('../adapters/UniHub.Adapter.BoardRgbVendors/UniHub.Adapter.BoardRgbVendors.csproj')" />

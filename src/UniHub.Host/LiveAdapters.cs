@@ -9,10 +9,21 @@ using Platform = UniHub.Adapter.WindowsPlatform;
 
 namespace UniHub.Host;
 
-internal static class LiveAdapters
+internal static partial class LiveAdapters
 {
+    // Called only after the hardware lease has been acquired.
+    static partial void AddPeripheralSource(ref IReadOnlyPeripheralSource? source);
+    static partial void AddGpuSource(ref IReadOnlyGpuSource? source);
+    static partial void AddBoardSource(ref Func<Device[]> source);
+
     public static LiveControlledHubClient CreateControlled(string? wakeMac, IReadbackLockStore? persistence, string? tvAddress, DesktopSession desktop, DeckListener deck, ProtocolDiagnostics protocols)
     {
+        IReadOnlyPeripheralSource? peripherals = null;
+        IReadOnlyGpuSource? gpu = null;
+        Func<Device[]> board = Motherboard;
+        AddPeripheralSource(ref peripherals);
+        AddGpuSource(ref gpu);
+        AddBoardSource(ref board);
         var audio = new Audio.Driver
         {
             MonitorEndpoints = (Environment.GetEnvironmentVariable("UNIHUB_MONITOR_ENDPOINTS") ?? "")
@@ -50,11 +61,12 @@ internal static class LiveAdapters
                     (desktop.AgentGame == true || desktop.ForegroundScene() is "competitive" or "performance")),
                     deck.Binding(), PeripheralReads.KeyboardBinding(readbacks),
                     HeadsetBinding(readbacks), BoardLighting.Create(readbacks), tv.Binding(readbacks)]
-            }, persistence,
+            }, persistence, [
             new("NVML", Graphics, Optional: true), new("USB", () => DeskCards.Screens(Adapter.LiveScreenGuard.DeskProbe.Scan()), TimeSpan.FromSeconds(6), Optional: true),
             new("HID", protocols.ReadCards, TimeSpan.FromSeconds(5), Optional: true),
             new("Gamepad", () => DeskCards.Controller(Adapter.GamepadHid.Probe.Enumerate()), TimeSpan.FromSeconds(3), Optional: true),
-            new("CIM", Motherboard, TimeSpan.FromSeconds(30))) { DiscoverLamps = PeripheralReads.Lamps, VerifiedReadbacks = readbacks };
+            new("CIM", board, TimeSpan.FromSeconds(30))], new ReadOnlySources(peripherals, gpu))
+        { DiscoverLamps = PeripheralReads.Lamps, VerifiedReadbacks = readbacks };
     }
 
     private static Transport.LivePeripheral HeadsetBinding(Dictionary<string, Func<Device, Patch, Device>> readbacks)

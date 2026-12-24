@@ -33,6 +33,7 @@ public sealed partial class MainWindow
             Desk.Monitor => [Loc.Picture.Text, Loc.ConsolesColor.Text, Loc.Gaming.Text, Loc.CareSize.Text],
             Desk.Pointer => [Loc.Performance.Text, Loc.FeelAngle.Text, Loc.Buttons.Text, Loc.Receiver.Text],
             Desk.Headset => [Loc.Sound.Text, Loc.GameRules.Text, Loc.OfflineEQ.Text],
+            Desk.Graphics when UiPolicy.TelemetryOnlyGpu(d) => [Loc.Telemetry.Text],
             Desk.Graphics => [Loc.CoolingPower.Text, Loc.Telemetry.Text],
             Desk.Board => d.Find<Lighting>() != null ? [Loc.Cooling.Text, Loc.PowerScenes.Text, Loc.Sensors.Text, Loc.ConsolesLighting.Text] : [Loc.Cooling.Text, Loc.PowerScenes.Text, Loc.Sensors.Text],
             _ => []
@@ -74,7 +75,7 @@ public sealed partial class MainWindow
             Desk.Monitor => MonitorBench(d, section),
             Desk.Pointer => section switch { 0 => PerformanceBench(d), 1 => FeelBench(d), 2 => ButtonBench(d), _ => ReceiverBench(d) },
             Desk.Headset => section switch { 0 => AcousticBench(d), 1 => Sheet(Fresh(() => RuleSection(Now(d) ?? d), RelatedToSound(d))), _ => Sheet(Fresh(() => EqSection(Now(d) ?? d), RelatedToSound(d))) },
-            Desk.Graphics => section == 0 ? ThermalBench(d) : Sheet(GraphicsReadings(d)),
+            Desk.Graphics => section == 0 && !UiPolicy.TelemetryOnlyGpu(d) ? ThermalBench(d) : Sheet(GraphicsReadings(d)),
             Desk.Board => section switch { 0 => ThermalBench(d), 1 => PowerBench(d), 2 => Sheet(SensorSheet(d)), _ => Sheet(BoardLights(d)) },
             // The remaining consoles are a single scrolling page.
             _ => Fresh(() => Now(d) is not { } now ? new Border() : ConsoleOf(now) switch

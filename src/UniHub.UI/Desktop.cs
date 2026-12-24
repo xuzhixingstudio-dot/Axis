@@ -7,9 +7,22 @@ public sealed partial class MainWindow
 
     Element Desktop()
     {
-        var island = Area(() => (focus, Shape(focus), Look(focus), Fans(focus), ConflictProcesses(focus), state.Devices.GetValueOrDefault(focus) is { } current ? UiPolicy.Pending(current) : null), () =>
+        Device? Current() => state.Devices.GetValueOrDefault(focus) is { } current &&
+            FirstScreenPolicy.CanView(state, current) && !FirstScreenPolicy.HiddenTv(state, current)
+                ? current : FirstScreenPolicy.Create(state).Primary.FirstOrDefault();
+        var island = Area(() => Current() is { } d
+            ? (d.Id, Shape(d.Id), Look(d.Id), Fans(d.Id), ConflictProcesses(d.Id), UiPolicy.Pending(d), FirstScreenPolicy.Name(d))
+            : ("", "", "", "", "", null, string.Join("|", FirstScreenPolicy.Create(state).Discovered.Select(FirstScreenPolicy.Name))), () =>
         {
-            var view = Island(Focused);
+            if (Current() is not { } selected)
+            {
+                var found = FirstScreenPolicy.Create(state).Discovered;
+                var empty = V(12, Heading(found.Length == 0 ? Loc.ConnectedDevices.Text : Loc.Discovered.Text));
+                foreach (var d in found) empty.Children.Add(T(FirstScreenPolicy.Name(d), FBody, Ink, true));
+                if (found.Length == 0) empty.Children.Add(Wrap(Loc.NoDeviceSettings.Text, FSmall, Slate));
+                return Box(empty);
+            }
+            var view = Island(selected);
             Motion.Enter(view, 8);
             return view;
         });
@@ -69,16 +82,16 @@ public sealed partial class MainWindow
     static Border IslandRule() => new() { Height = 1, Background = B(P.IslandRule) };
 
     string ConflictProcesses(string id) => state.Devices.TryGetValue(id, out var d) ? UiPolicy.Conflicts(d, state) : "";
-    static Element ConflictNote(string processes) =>
-        Wrap(Loc.SomeControlsAreReadOnlyMayBe.Format(processes), FSmall, Amber);
+    Element ConflictNote(string processes) =>
+        Wrap(Loc.ConflictMessage(processes, state.Conflicts), FSmall, Amber);
 
     Border Island(Device d)
     {
         var dot = Dot(Status(d), 8);
         binder.Bind(() => state.Devices.GetValueOrDefault(d.Id) is { } now ? Status(now) : Gray, c => dot.Background = B(c));
-        var header = Pair(Columns(12, (0, dot), (1, V(1, T(d.Model, 19, P.IslandText, true), T(d.Category == DeviceCategory.Deck ? FormTitle(d) : DeviceName(d), FCaption, P.IslandSecondary)))),
+        var header = Pair(Columns(12, (0, dot), (1, V(1, T(FirstScreenPolicy.Name(d), 19, P.IslandText, true), T(d.Category == DeviceCategory.Deck ? FormTitle(d) : DeviceName(d), FCaption, P.IslandSecondary)))),
             H(8, HandleAction(d, true), Btn(H(9, T(Loc.FineTune.Text, FSmall, P.OnIslandAction, true), Icon("\uE72A", 13, P.OnIslandAction)),
-                () => Navigate("focus"), P.IslandAction, island: true)));
+                () => Navigate("focus", d.Id), P.IslandAction, island: true)));
         var body = IslandBody(d);
         if (d.Handle != HandleState.Acquired || !d.Connected)
         {
@@ -86,6 +99,7 @@ public sealed partial class MainWindow
             if (P.Dark) body.Opacity = .58;
         }
         var content = V(22, header, body);
+        BuildImageActions(content, d);
         if ((d.Category == DeviceCategory.Audio || d.Category == DeviceCategory.Keyboard && !d.Connected) && UiPolicy.Pending(d) is { } notice)
             content.Children.Insert(1, Wrap(notice, FSmall, P.IslandSecondary));
         if (ConflictProcesses(d.Id) is { Length: > 0 } conflicts) content.Children.Insert(1, ConflictNote(conflicts));
@@ -97,7 +111,11 @@ public sealed partial class MainWindow
 
     Element IslandBody(Device d) => d.Category switch
     {
-        DeviceCategory.Pointer => PointerIsland(d),
+        DeviceCategory.Pointer when d.Find<Dpi>() is { } dpi && FirstScreenPolicy.ValidDpi(dpi) &&
+            d.Capabilities[dpi.Id].Health == Health.Healthy => PointerIsland(d),
+        DeviceCategory.Pointer when d.Find<Battery>() != null => Core(Loc.DesktopBattery.Text,
+            CoreValue(() => Cap<Battery>(d.Id) is { } battery ? $"{battery.Percent}%" : Loc.Pending.Text)),
+        DeviceCategory.Pointer => Core(Loc.Mouse.Text, Wrap(UiPolicy.Pending(d) ?? Loc.ReadbackUnavailable.Text, FBody, P.HeroText)),
         DeviceCategory.Keyboard when d.Find<RapidTrigger>() != null => KeyboardIsland(d),
         DeviceCategory.Keyboard when d.Find<OnboardRemap>() is { } map => Fresh(() => Mechanical(d, Cap<OnboardRemap>(d.Id) ?? map), d.Id),
         DeviceCategory.Audio => HeadsetIsland(d),
@@ -109,9 +127,9 @@ public sealed partial class MainWindow
     Element PointerIsland(Device d)
     {
         var id = d.Id;
-        int Active() => Cap<Dpi>(id) is { } x ? x.Stages[Math.Min(x.ActiveIndex, x.Stages.Length - 1)] : 0;
+        int Active() => Cap<Dpi>(id) is { } x && FirstScreenPolicy.ValidDpi(x) ? x.Stages[x.ActiveIndex] : 0;
         var dpi = d.Find<Dpi>();
-        bool can = dpi != null && LockReason(d, dpi.Id) == null;
+        bool can = !ReadOnly && dpi != null && LockReason(d, dpi.Id) == null;
         var value = CoreValue(() => Cap<Dpi>(id) == null ? "—" : $"{Active():N0}");
         var body = V(18, Columns(24, (0, Art(d, 132, 190, MouseArt, true)), (1, V(16,
             Core(Loc.DesktopSensitivity.Text, dpi == null ? value : Baseline(10, value, CoreUnit("DPI")), LiveStage(id)),
@@ -120,7 +138,7 @@ public sealed partial class MainWindow
                 Datum(Loc.Firmware.Text, () => Cap<FirmwareHealth>(id)?.Version ?? Loc.Pending.Text))))));
         if (dpi != null && can)
         {
-            void Set(double x) { if (Cap<Dpi>(id) is { } now) Put(d, new SetDpiAxes(now.ActiveIndex, (int)x, now.Y(now.ActiveIndex) == now.Stages[now.ActiveIndex] ? (int)x : now.Y(now.ActiveIndex))); }
+            void Set(double x) { if (Cap<Dpi>(id) is { } now && FirstScreenPolicy.ValidDpi(now)) Put(d, new SetDpiAxes(now.ActiveIndex, (int)x, now.Y(now.ActiveIndex) == now.Stages[now.ActiveIndex] ? (int)x : now.Y(now.ActiveIndex))); }
             var ruler = Track(Active(), (double)dpi.Range.Min, (double)dpi.Range.Max, 1, Set, true, true, x => value.Text = $"{x:N0}");
             ruler.SmallChange = 50;
             NameOf(ruler, "DPI");
@@ -200,23 +218,34 @@ public sealed partial class MainWindow
         return body;
     }
     // Brightness of one monitor. Without a lit screen or a reading it says so instead of showing a made-up level.
-    Element BrightnessRow(Device d, bool island = false) => Area(() => state.Devices.GetValueOrDefault(d.Id) is { } now && now.Find<DisplayDdc>() is { } ddc ? VcpBlocked(now, ddc, DisplayMenu.Brightness) : Loc.BrightnessUnavailable.Text, () =>
+    Element BrightnessRow(Device d, bool island = false) => Area(() => BrightnessReason(d.Id), () =>
     {
-        var why = state.Devices.GetValueOrDefault(d.Id) is { } now && now.Find<DisplayDdc>() is { } ddc ? VcpBlocked(now, ddc, DisplayMenu.Brightness) : Loc.BrightnessUnavailable.Text;
+        var why = BrightnessReason(d.Id);
         if (why != null || Item(d.Id, DisplayMenu.Brightness) is not { } item) return T(why ?? Loc.BrightnessUnavailable.Text, FSmall, island ? P.IslandSecondary : Slate);
         return Columns(12, (0, Icon("\uE706", 16, island ? P.IslandSecondary : Slate)), (1, Level(d.Id, "", () => Cap<DisplayDdc>(d.Id)?.Items.GetValueOrDefault(DisplayMenu.Brightness)?.Value,
             (int)item.Range.Min, (int)item.Range.Max, true, n => Put(d, new SetVcp(DisplayMenu.Brightness, n)), n => $"{n}%", island: island, spoken: Loc.DesktopBrightnessLabel.Text)));
     }, lane: d.Id);
 
+    string? BrightnessReason(string id)
+    {
+        if (state.Devices.GetValueOrDefault(id) is not { } d || d.Find<DisplayDdc>() is not { } display)
+            return Loc.BrightnessUnavailable.Text;
+        if (display.ReadError != null && !display.Items.ContainsKey(DisplayMenu.Brightness) && Lit(d))
+            return Loc.CheckBrightness.Text;
+        return VcpBlocked(d, display, DisplayMenu.Brightness);
+    }
+
     Element HostIsland(Device d)
     {
         bool gpu = d.Category == DeviceCategory.Gpu;
         var id = d.Id;
-        string Show(string[] keys, string format = "") => Pick(state.Devices.GetValueOrDefault(id), keys) is { } m ? Number(m) : "—";
-        string[] heat = gpu ? ["core"] : ["cpu.tctl", "tctl"], power = gpu ? ["board"] : ["cpu.power", "package"];
-        var body = V(18, Core(gpu ? Loc.CoreTemp.Text : Loc.CPUTctl.Text, Baseline(8, CoreValue(() => Show(heat)), CoreUnit("°C")),
-            Baseline(6, CoreValue(() => Show(power), 28), CoreUnit("W"))));
-        (string Name, string[] Keys)[] facts = gpu ? [(Loc.CoreClock.Text, ["clock"]), (Loc.VRAMUsed.Text, ["vram"]), (Loc.VRAMClock.Text, ["memoryClock"])]
+        var unit = CoreUnit("");
+        var power = CoreValue(() => UiPolicy.PowerReading(Now(d)) is { } m ? Number(m) : "—", 28);
+        binder.Bind(() => UiPolicy.PowerReading(Now(d))?.Unit ?? "", u => unit.Text = u);
+        var body = V(18, Core(gpu ? Loc.CoreTemp.Text : Loc.CPUTctl.Text,
+            Baseline(8, CoreValue(() => UiPolicy.Temperature(Now(d)) is { } m ? Number(m) : "—"), CoreUnit("°C")),
+            Baseline(6, power, unit)));
+        (string Name, string[] Keys)[] facts = gpu ? [(Loc.CoreClock.Text, ["clock"]), (Loc.VRAMUsed.Text, ["vram"]), (Loc.VRAMClock.Text, ["memoryClock"]), (Loc.DataFanSpeed.Text, ["fanRpm"])]
             : [(Loc.VRM.Text, ["vrm"]), (Loc.Pump.Text, ["pump.1"]), (Loc.Coolant.Text, ["T_SENSOR", "water"]), (Loc.SSD.Text, ["nvme"])];
         var shown = facts.Where(f => Pick(d, f.Keys) != null).ToArray();
         if (shown.Length > 0) body.Children.Add(Even(14, shown.Select(f => Datum(f.Name, () => Pick(state.Devices.GetValueOrDefault(id), f.Keys) is { } m ? $"{Number(m)} {m.Unit}" : "—")).ToArray()));
@@ -255,7 +284,7 @@ public sealed partial class MainWindow
         var board = T("", 18, Ink, true);
         var memory = T("", 18, Ink, true);
         var devices = T("", 18, Ink, true);
-        binder.Bind(() => Appearance.DesktopStatus(state.Devices.Values),
+        binder.Bind(() => Appearance.DesktopStatus(state.Devices.Values.Where(d => !FirstScreenPolicy.IdentificationOnly(d))),
             s => (board.Text, memory.Text, devices.Text) = s);
         var facts = Even(10, Fact("\uE964", Loc.BoardZones.Text, board), Fact("\uE950", Loc.RAMLighting.Text, memory), Fact("\uE772", Loc.Devices.Text, devices));
         bool Available() => !ReadOnly && state.Devices.Values.Any(d => d.Capabilities.Values.Any(s =>
@@ -288,16 +317,17 @@ public sealed partial class MainWindow
     {
         Element Block(string name, Element control, Element? aside = null) => V(7, Pair(T(name, FSmall, Slate, true), aside ?? new Border()), control);
         string? First<C>() where C : Capability => With<C>()?.Id;
+        Device? Headset() => Devices.FirstOrDefault(d => d.Category == DeviceCategory.Audio && !FirstScreenPolicy.IdentificationOnly(d));
         var rows = V(16, Heading(Loc.QuickControls.Text));
-        rows.Children.Add(Area(() => First<Anc>() is { } id ? Shape(id) : Devices.FirstOrDefault(d => d.Category == DeviceCategory.Audio)?.Label ?? "", () =>
-            Block(Loc.ANC.Text, With<Anc>() is { } head ? NoiseStrip(head) : T(Devices.FirstOrDefault(d => d.Category == DeviceCategory.Audio) is { } audio ? UiPolicy.Pending(audio) ?? Loc.HeadsetUnavailableControlsPaused.Text : Loc.NoHeadset.Text, FSmall, Slate),
+        rows.Children.Add(Area(() => First<Anc>() is { } id ? Shape(id) : Headset()?.Label ?? "", () =>
+            Block(Loc.ANC.Text, With<Anc>() is { } head ? NoiseStrip(head) : T(Headset() is { } audio ? UiPolicy.Pending(audio) ?? Loc.HeadsetUnavailableControlsPaused.Text : Loc.NoHeadset.Text, FSmall, Slate),
                 With<Anc>() is { } h && h.Find<Battery>() != null ? Reading(() => Cap<Battery>(h.Id) is { } b ? $"{b.Percent}%" : "", FCaption, Slate, false) : null)));
         rows.Children.Add(Area(() => (epoch, First<AudioRouting>() is { } id ? Shape(id) + Ports(id) : ""), () => Block(Loc.DefaultAudio.Text, QuickAudio())));
         rows.Children.Add(Area(() => string.Join("|", Devices.Where(d => d.Find<DisplayDdc>() != null).Select(d => d.Id)), () =>
         {
             var screens = Devices.Where(d => d.Find<DisplayDdc>() != null).ToArray();
             return screens.Length == 0 ? Block(Loc.DesktopBrightnessLabel.Text, T(Loc.NoAdjustableDisplays.Text, FSmall, Slate))
-                : V(10, screens.Select(s => Block(screens.Length > 1 ? Loc.DesktopBrightnessLabelText.Text + ShortName(s) : Loc.DesktopBrightnessLabel.Text, BrightnessRow(s))).ToArray());
+                : V(10, screens.Select(s => Block(screens.Length > 1 ? Loc.DesktopBrightnessLabelText.Text + FirstScreenPolicy.Name(s) : Loc.DesktopBrightnessLabel.Text, BrightnessRow(s))).ToArray());
         }));
         rows.Children.Add(Area(() => (string.Join("|", state.Scenes.Select(s => (s.Id, s.Name, SceneIssue(s), SceneScope(s)))), state.ActiveScene, state.DisplayConfirmationDeadline == null, ReadOnly), () => Block(Loc.Scenes.Text, QuickScenes(),
             state.ActiveScene == null ? T(Loc.DesktopInactive.Text, FCaption, Slate) :
@@ -347,15 +377,12 @@ public sealed partial class MainWindow
 
     // ---- Temperatures ----
 
-    (string, string) Source() => Unified && state.Live!.DaemonConnected == false ? (Loc.ServiceOffline.Text, Amber) : Unified ? (Loc.Service.Text, Mint) : (Loc.Simulated.Text, P.Muted);
-
-    static Metric? Heat(Device d) => d.Category == DeviceCategory.Gpu ? Pick(d, "core") : d.Category == DeviceCategory.System ? Pick(d, "cpu.tctl", "tctl") : null;
     // One point per reading, whichever page is open.
     void RecordHistory()
     {
         foreach (var d in state.Devices.Values)
         {
-            if (Heat(d) is not { } metric) continue;
+            if (UiPolicy.Temperature(d) is not { } metric) continue;
             if (!history.TryGetValue(d.Id, out var list)) history[d.Id] = list = [];
             list.Add((double)metric.Value);
             if (list.Count > HistoryLength) list.RemoveAt(0);
@@ -375,8 +402,8 @@ public sealed partial class MainWindow
             var open = Btn(Icon("\uE76C", 11, Slate), () => Navigate("focus", id), Clear, width: 34, pad: 0);
             NameOf(open, Loc.Open.Text + DeviceName(d));
             var values = V(2, T(gpu ? Loc.GPU.Text : Loc.CPU.Text, FCaption, Slate),
-                Baseline(4, Reading(() => Now() is { } x && Heat(x) is { } m ? Number(m) : "—", 24, mono: true), T("°C", FCaption, Slate)),
-                Reading(() => Pick(Now(), gpu ? ["board"] : ["cpu.power", "package"]) is { } w ? $"{Number(w)} W" : "", FCaption, Slate, false, true));
+                Baseline(4, Reading(() => UiPolicy.Temperature(Now()) is { } m ? Number(m) : "—", 24, mono: true), T("°C", FCaption, Slate)),
+                Reading(() => UiPolicy.PowerReading(Now()) is { } w ? UiPolicy.TelemetryText(w) : "", FCaption, Slate, false, true));
             values.Width = 92;
             body.Children.Add(Columns(10, (0, values), (1, trend.View), (0, open)));
         }

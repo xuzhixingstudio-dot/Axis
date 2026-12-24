@@ -1,0 +1,9 @@
+<Project>
+  <Import Project="../../Directory.Build.targets" />
+  <!-- Compile the same immutable policy into both processes. The elevated
+       executable loads neither Core nor any code from the caller. -->
+  <ItemGroup>
+    <Compile Include="../UniHub.Core/Setup/ESetupTrust.cs" Link="ESetupTrust.cs" />
+    <Compile Include="../UniHub.Core/Setup/EProtectedDeployment.cs" Link="EProtectedDeployment.cs" />
+  </ItemGroup>
+</Project>

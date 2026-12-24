@@ -4,38 +4,49 @@ namespace UniHub.Adapter.Telemetry.Tests;
 
 public class Nct679xSensorsTests
 {
+    private static readonly BoardIdentity Board = new("ASRock", "B650M-C");
+    private static readonly BoardApprovalPolicy Approval = BoardApprovalPolicy.Evaluate(Board);
+
     [Fact]
-    public void DedicatedProbeNeverFallsThroughAndUnknownBoardsKeepPublishedDataOnFailure()
+    public void ApprovedNuvotonReplacesOnlyDuplicatePublishedSensors()
     {
+        Sensor[] published = [new("System", "Temperature", 37, "board"), new("Tctl", "Temperature", 43)];
+        var ports = new Ports { Id = 0xD802 };
+        var result = Probe.ReadBoard(new(Elevated: true, PawnIoRunning: true, Sensors: published),
+            Board, () => ports, ports.Suffix, out var diagnostic);
+        Assert.Null(diagnostic);
+        Assert.Equal(31, Assert.Single(result.Sensors!, s => s.Name == "System").Value);
+        Assert.Contains(result.Sensors!, s => s.Name == "NCT6799D" && s.Kind == "ChipId");
+        Assert.Contains(published[1], result.Sensors!);
+        Assert.Equal(1, ports.Closes);
+    }
+
+    [Fact]
+    public void RecognizedChipWithNoUsableDataNeverTriggersAnotherProbe()
+    {
+        var ports = new Ports { NoReadings = true };
         Sensor[] published = [new("System", "Temperature", 37, "board")];
-        static Sensor[] Fail() => throw new IOException();
-        static Sensor[] Unexpected() => throw new InvalidOperationException();
-        Assert.Same(published, Probe.ReadBoard(published, true, Fail, Unexpected, Unexpected));
-        Assert.Same(published, Probe.ReadBoard(published, false, Unexpected, Fail, Unexpected));
-        Assert.Same(published, Probe.ReadBoard(published, false, Unexpected, () => [], Unexpected));
-        var merged = Probe.ReadBoard(published, false, Unexpected, () => Nct679xCodec.Decode(0xD428, Values()), Unexpected);
-        Assert.Equal(31, Assert.Single(merged, s => s.Name == "System").Value);
-        Assert.Contains(merged, s => s.Name == "NCT6798D" && s.Kind == "ChipId");
+        var result = Probe.ReadBoard(new(Elevated: true, PawnIoRunning: true, Sensors: published),
+            Board, () => ports, ports.Suffix, out _);
+        Assert.Contains(0x490, ports.Reads);
+        Assert.Equal(1, ports.Closes);
+        Assert.Same(published, result.Sensors);
     }
 
     [Theory]
     [InlineData(0xFFFF)]
     [InlineData(0x8688)]
-    public void OnlyAnUnmatchedNuvotonProbeFallsThroughToIte(int id)
+    public void UnmatchedNuvotonNeverFallsThroughToIte(int id)
     {
         var ports = new Ports { Id = (ushort)id };
         Sensor[] published = [new("Tctl", "Temperature", 43)];
-        var result = Probe.ReadBoard(published, false, () => throw new InvalidOperationException(),
-            ports.Reader.ReadIfPresent, () =>
-            {
-                Assert.Equal(1, ports.Closes);
-                return IteSuperIoCodec.Decode(0x8688, new Dictionary<int, byte> { [0x29] = 37 });
-            });
-        var slot = Codec.Decode(new(Elevated: true, PawnIoRunning: true, Sensors: result));
-        var metrics = Assert.IsType<UniHub.Shared.Telemetry>(slot.Value).Metrics;
-        Assert.Equal(43, Assert.Single(metrics, m => m.Key == "tctl").Value);
-        Assert.Equal(37, Assert.Single(metrics, m => m.Key == "board.ite.temp.1").Value);
-        Assert.Equal(0x8688, Assert.Single(metrics, m => m.Key == "board.chip").Value);
+        var result = Probe.ReadBoard(new(Elevated: true, PawnIoRunning: true, Sensors: published),
+            Board, () => ports, ports.Suffix, out _);
+        Assert.Equal(1, ports.Closes);
+        Assert.Same(published, result.Sensors);
+        var metrics = Assert.IsType<UniHub.Shared.Telemetry>(Codec.Decode(result).Value).Metrics;
+        Assert.Equal(43, Assert.Single(metrics).Value);
+        Assert.Equal("tctl", Assert.Single(metrics).Key);
     }
 
     [Theory]
@@ -190,9 +201,9 @@ public class Nct679xSensorsTests
     }
 
     [Fact]
-    public void UnknownBoardSkipsExternalRailsDisabledBatteryAndDisabledPeci()
+    public void UncalibratedBoardSkipsExternalRailsDisabledBatteryAndDisabledPeci()
     {
-        var reader = new Nct679xPawnIoReader();
+        var reader = new Nct679xPawnIoReader(Approval, () => throw new InvalidOperationException(), "");
         var registers = new DisabledInputs();
         Assert.Empty(reader.Snapshot(registers, 0xD592));
         Assert.Equal(25, reader.Snapshot(registers, 0xD421).Count);
@@ -285,7 +296,7 @@ public class Nct679xSensorsTests
         internal readonly List<byte> Selectors = [];
         internal ushort Id = 0xD421, Address = 0x290, Vendor = 0x5CA3;
         internal byte Bank = 0x82, Locked, Active = 1, Configuration = 3;
-        internal bool SecondSlot, IgnoreRestore;
+        internal bool SecondSlot, IgnoreRestore, NoReadings;
         internal int Opens, Closes, Exits;
         internal int? FailAt;
         private readonly Dictionary<int, byte> values = Values();
@@ -293,7 +304,7 @@ public class Nct679xSensorsTests
         private byte index;
 
         // Synthetic +12 V VIN0 56k/10k and +5 V VIN2 20k/10k board.
-        internal Nct679xPawnIoReader Reader => new(() => { Opens++; return this; }, Suffix, new(0, 6.6m), new(2, 3));
+        internal Nct679xPawnIoReader Reader => new(Approval, () => { Opens++; return this; }, Suffix, new(0, 6.6m), new(2, 3));
         public void SelectSlot(int value) => slot = value;
         public void FindBars() { }
         public void SelectMonitor() { }
@@ -333,7 +344,7 @@ public class Nct679xSensorsTests
             if (reg == 0x40) return Configuration;
             Assert.True(reg is 0x05D or >= 0x480 and <= 0x48E or >= 0x490 and <= 0x495 or
                 >= 0x4C0 and <= 0x4CB or 0x4CE or 0x4CF or 0x701 or 0x703 or 0x704 or 0x717 or 0x718 or 0x720 or 0x721);
-            return values.GetValueOrDefault(reg);
+            return NoReadings ? (byte)0 : values.GetValueOrDefault(reg);
         }
         public void Dispose() => Closes++;
     }

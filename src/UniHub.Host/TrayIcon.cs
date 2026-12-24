@@ -12,17 +12,18 @@ internal sealed class TrayIcon : IDisposable
     private const uint LeftUp = 0x202, LeftDoubleClick = 0x203, RightUp = 0x205;
     private static readonly SubclassProc Procedure = WindowProc;
     private readonly uint taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
-    private readonly Action open, toggleHud;
+    private readonly Action open, toggleHud, exit;
     private readonly int ownerThread = Environment.CurrentManagedThreadId;
     private IconData data;
     private GCHandle root;
     private bool disposed;
 
-    public TrayIcon(nint hwnd, Action open, Action toggleHud)
+    public TrayIcon(nint hwnd, Action open, Action toggleHud, Action exit)
     {
         if (hwnd == 0) throw new InvalidOperationException("Tray window unavailable.");
         this.open = open;
         this.toggleHud = toggleHud;
+        this.exit = exit;
         data = new()
         {
             Size = (uint)Marshal.SizeOf<IconData>(),
@@ -149,8 +150,7 @@ internal sealed class TrayIcon : IDisposable
         {
             case 1: open(); break;
             case 2: toggleHud(); break;
-            // WM_CLOSE uses the same cancellable rollback path as the title bar.
-            case 3: PostMessageW(data.Window, 0x0010, 0, 0); break;
+            case 3: exit(); break;
         }
     }
 

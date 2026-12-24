@@ -11,27 +11,23 @@ internal sealed class Nct679xPawnIoReader
     private readonly string suffix;
     private readonly Nct679xDivider? plus12, plus5;
 
-    internal Nct679xPawnIoReader(Nct679xDivider? plus12 = null, Nct679xDivider? plus5 = null)
-        : this(() => new SignedLpcIo(), "", plus12, plus5) { }
-
-    internal Nct679xPawnIoReader(Func<ILpcIo> open, string suffix,
+    internal Nct679xPawnIoReader(BoardApprovalPolicy approval, Func<ILpcIo> open, string suffix,
         Nct679xDivider? plus12 = null, Nct679xDivider? plus5 = null)
     {
+        if (approval.Path != SuperIoPath.Nct679x) throw new IOException("Super I/O path not approved");
         this.open = open;
         this.suffix = suffix;
         this.plus12 = plus12;
         this.plus5 = plus5;
     }
 
-    internal Sensor[] Read() => ReadIfPresent() ?? throw new IOException("No matching Super I/O");
-
-    // Null means no match. A recognized chip with no valid readings still owns the probe.
-    internal Sensor[]? ReadIfPresent()
+    internal Sensor[] Read()
     {
         // SignedLpcIo enforces PawnIoTrust (WHCP) and the pinned LpcIO module.
         var (id, bytes) = Locked(Nct6687PawnIoReader.Isa + suffix, () =>
             Locked(Nct6687PawnIoReader.IsaBus + suffix, Capture));
-        return id == 0 ? null : Nct679xCodec.Decode(id, bytes, plus12, plus5);
+        if (id == 0) throw new IOException("No matching Super I/O");
+        return Nct679xCodec.Decode(id, bytes, plus12, plus5);
     }
 
     private static T Locked<T>(string name, Func<T> action)

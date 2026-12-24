@@ -1,19 +1,14 @@
 using System.Diagnostics;
-using System.Runtime.Intrinsics.X86;
 using LibreHardwareMonitor.PawnIo;
 
 namespace UniHub.Adapter.PlatformSensors;
 
 // Computer.Open instantiates Nct677X (configuration writes) and reads SMBIOS serials.
-// Use only the public read operations of LHM's signed AMD module on the audited processor.
+// Only use the two audited CPU modules, after desktop and processor approval.
 internal static class PawnSensors
 {
     internal static Sensor[] Capture(bool elevated, bool running, Func<IEnumerable<Sensor>> read) =>
         elevated && running ? read().ToArray() : [];
-
-    internal static bool Supports(string? cpu) =>
-        cpu?.StartsWith("AMD Ryzen 9 9950X3D ", StringComparison.OrdinalIgnoreCase) == true &&
-        X86Base.IsSupported && IsGraniteRidge(X86Base.CpuId(1, 0).Eax);
 
     private static readonly EnergySampler Power = new();
 
@@ -30,19 +25,26 @@ internal static class PawnSensors
                 var baseline = previous;
                 previous = energy == 0 ? null : (units, energy, now);
                 if (baseline is not { } before || units != before.Units) return null;
-                var elapsed = Stopwatch.GetElapsedTime(before.Time, now);
-                // Discard stale counters after suspend or a long interruption.
-                return elapsed > TimeSpan.FromSeconds(30) ? null :
-                    PackagePower(units, before.Energy, energy, elapsed);
+                return PackagePower(units, before.Energy, energy, Stopwatch.GetElapsedTime(before.Time, now));
             }
         }
     }
 
-    internal static IEnumerable<Sensor> ReadCpu(string? cpu)
+    internal static Sensor[] ReadCpu(CpuProfile profile)
     {
-        if (!Supports(cpu)) yield break;
         using var driver = DriverTrust.PawnIoTrust.Open();
         SignedLpcIo.VerifyLibrary();
+        if (profile.Intel)
+        {
+            var intel = new IntelMsr();
+            try
+            {
+                return ReadIntel(profile.CoreDts, address =>
+                    intel.ReadMsr(address, out uint low, out _) ? low : null);
+            }
+            finally { intel.Close(); }
+        }
+
         var module = new AmdFamily17();
         try
         {
@@ -51,40 +53,57 @@ internal static class PawnSensors
             bool acquired;
             try { acquired = pci.WaitOne(500); }
             catch (AbandonedMutexException) { acquired = true; }
+            Sensor[] temperatures = [];
             if (acquired)
             {
-                Sensor[] temperatures;
-                try { temperatures = ReadTemperatures(module.ReadSmn); }
+                try { temperatures = ReadTemperatures(module.ReadSmn, profile); }
                 finally { pci.ReleaseMutex(); }
-                foreach (var sensor in temperatures) yield return sensor;
             }
 
             if (!module.ReadMsr(0xC0010299, out uint units, out _) ||
                 !module.ReadMsr(0xC001029B, out uint energy, out _))
             {
                 Power.Sample(0, 0, Stopwatch.GetTimestamp());
-                yield break;
+                return temperatures;
             }
-            if (Power.Sample(units, energy, Stopwatch.GetTimestamp()) is decimal watts)
-                yield return new("Package", "Power", watts, "amdcpu");
+            return Power.Sample(units, energy, Stopwatch.GetTimestamp()) is decimal watts
+                ? [.. temperatures, new("Package", "Power", watts, "amdcpu")] : temperatures;
         }
         finally { module.Close(); }
     }
 
-    // CPUID.1:EAX family 1Ah / model 44h, any stepping.
-    internal static bool IsGraniteRidge(int signature) => (signature & 0x0FFF0FF0) == 0x00B40F40;
+    internal static Sensor[] ReadIntel(bool coreDts, Func<uint, uint?> read)
+    {
+        // IA32_TEMPERATURE_TARGET[23:16]. No model default if the target is absent.
+        if (read(0x1A2) is not uint target) return [];
+        int tjMax = (int)((target >> 16) & 0xFF);
+        if (tjMax is < 70 or > 115) return [];
+        List<Sensor> result = [];
+        void Add(uint address, string name)
+        {
+            if (read(address) is not uint status || (status & 0x80000000) == 0) return;
+            int temperature = tjMax - (int)((status >> 16) & 0xFF);
+            if (temperature > 0) result.Add(new(name, "Temperature", temperature, "intelcpu"));
+        }
+        Add(0x1B1, "Package DTS");
+        if (coreDts) Add(0x19C, "Sampled Core DTS");
+        return [.. result];
+    }
 
-    // LHM 0.9.6 Amd17Cpu.Processor.UpdateSensors, model 44h. Its SVI readout
-    // is explicitly disabled for Ryzen 9000. Only these two CCDs exist on 9950X3D.
-    internal static Sensor[] ReadTemperatures(Func<uint, uint> readSmn)
+    // Amd17Cpu.Processor.UpdateSensors and k10temp. Tctl stays the control
+    // temperature. Only report a separate, corrected Tdie for known offsets.
+    internal static Sensor[] ReadTemperatures(Func<uint, uint> readSmn, CpuProfile profile)
     {
         List<Sensor> result = [];
-        if (Temperature(readSmn(0x59800)) is decimal c)
-            result.Add(new("Core (Tctl/Tdie)", "Temperature", c, "amdcpu"));
-        for (uint i = 0; i < 2; i++)
-            if (CcdTemperature(readSmn(0x59B08 + i * 4)) is decimal die)
+        if (Temperature(readSmn(0x59800)) is decimal c && c > profile.Offset)
+        {
+            result.Add(new(profile.Offset == 0 ? "Core (Tctl/Tdie)" : "Core (Tctl)", "Temperature", c, "amdcpu"));
+            if (profile.Offset != 0) result.Add(new("Core (Tdie)", "Temperature", c - profile.Offset, "amdcpu"));
+        }
+        for (uint i = 0; i < profile.CcdCount; i++)
+            if (CcdTemperature(readSmn(profile.CcdBase + i * 4)) is decimal die)
                 result.Add(new($"CCD{i + 1} (Tdie)", "Temperature", die, "amdcpu"));
-        return result.ToArray();
+        return [.. result];
     }
 
     internal static decimal? CcdTemperature(uint raw)
@@ -98,15 +117,20 @@ internal static class PawnSensors
     // Module load/IO failure may be reported as a zero-filled buffer.
     internal static decimal? Temperature(uint raw)
     {
-        decimal value = (raw >> 21) * 0.125m - ((raw & 0x80000) == 0 ? 0 : 49);
-        return value is > 0 and <= 125 ? value : null;
+        // k10temp: RangeSel and TjSel=3 select the same range, never subtract twice.
+        bool shifted = (raw & 0x80000) != 0 || (raw & 0x30000) == 0x30000;
+        decimal value = (raw >> 21) * 0.125m - (shifted ? 49 : 0);
+        return value is > 0 and < 125 ? value : null;
     }
 
     internal static decimal? PackagePower(uint units, uint before, uint after, TimeSpan elapsed)
     {
         int exponent = (int)(units >> 8 & 31);
-        if (exponent == 0 || before == 0 || after == 0 || elapsed <= TimeSpan.Zero) return null;
+        // Bound the unit and interval together: a reset cannot look like a full
+        // 32-bit wrap at plausible desktop power (65536 J / 30 s at exponent 16).
+        if (exponent is < 8 or > 16 || before is 0 or uint.MaxValue || after is 0 or uint.MaxValue ||
+            elapsed < TimeSpan.FromMilliseconds(50) || elapsed > TimeSpan.FromSeconds(30)) return null;
         decimal value = (decimal)unchecked(after - before) / (1L << exponent) / (decimal)elapsed.TotalSeconds;
-        return value is > 0 and < 1000 ? decimal.Round(value, 2) : null;
+        return value is >= 0.01m and < 500 ? decimal.Round(value, 2) : null;
     }
 }

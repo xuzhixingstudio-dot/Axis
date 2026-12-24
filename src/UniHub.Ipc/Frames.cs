@@ -23,13 +23,17 @@ public static class Frames
 
     private static void Configure(JsonTypeInfo info)
     {
+        // Also reject a direct frame that bypasses the HubCommand envelope.
+        if (info.Type == typeof(PrepareHardwareReport) || info.Type == typeof(HardwareReportDraft) ||
+            info.Type == typeof(UnmatchedDevice))
+            throw new NotSupportedException("Local report only.");
         if (info.Type == typeof(HubCommand) || info.Type == typeof(Patch) || info.Type == typeof(MatrixEdit) ||
             info.Type == typeof(Capability) || info.Type == typeof(ControlValue))
         {
             // Only concrete records from the host's Shared contract can appear on the wire.
             info.PolymorphismOptions = new();
             foreach (var type in typeof(HubCommand).Assembly.GetExportedTypes())
-                if (type.IsSealed && info.Type.IsAssignableFrom(type))
+                if (type.IsSealed && type != typeof(PrepareHardwareReport) && info.Type.IsAssignableFrom(type))
                     info.PolymorphismOptions.DerivedTypes.Add(new(type, type.Name));
         }
         foreach (var property in info.Properties.ToArray())

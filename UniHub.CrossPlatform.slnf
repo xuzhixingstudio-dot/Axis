@@ -28,7 +28,10 @@
       "src\\adapters\\UniHub.Adapter.QmkVia\\UniHub.Adapter.QmkVia.csproj",
       "tests\\UniHub.Adapter.QmkVia.Tests\\UniHub.Adapter.QmkVia.Tests.csproj",
       "src\\adapters\\UniHub.Adapter.BoardRgbVendors\\UniHub.Adapter.BoardRgbVendors.csproj",
-      "tests\\UniHub.Adapter.BoardRgbVendors.Tests\\UniHub.Adapter.BoardRgbVendors.Tests.csproj"
+      "tests\\UniHub.Adapter.BoardRgbVendors.Tests\\UniHub.Adapter.BoardRgbVendors.Tests.csproj",
+      "src\\UniHub.SetupHelper\\UniHub.SetupHelper.csproj",
+      "src\\adapters\\UniHub.Adapter.GenericGpu\\UniHub.Adapter.GenericGpu.csproj",
+      "tests\\UniHub.Adapter.GenericGpu.Tests\\UniHub.Adapter.GenericGpu.Tests.csproj"
     ]
   }
 }
