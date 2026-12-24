@@ -57,12 +57,14 @@ To switch modes, right-click the Axis icon in the taskbar notification area, exi
 | **Lighting** | Change one lighting zone, a single memory stick or the whole desk. |
 | **Scenes** | Check which settings a preset will change before you apply it. |
 
-At the **top right**, **Competitive** reduces how often Axis refreshes readings and turns off transitions while keeping cooling policies active. **Tools** opens diagnostics, firmware maintenance and the floating battery window. Click the sun or moon for a bright white or dark OLED theme. Click **EN / 中** to switch languages. Both changes take effect without a restart.
+**Switch languages** by opening **Tools** (工具) at the top right and choosing **简体中文** or **English** in the first row. The change takes effect immediately, and Axis remembers your choice the next time you open it. The separate language button in the screenshots has moved into **Tools**.
 
-![Dark dashboard with the moon and EN / 中 buttons at the top right](screenshots/02-desk-dark-en.png)
+**Tools** also opens diagnostics, firmware maintenance and the floating battery window. Click the sun or moon at the top right to switch instantly between bright white and dark OLED themes. **Competitive** reduces how often Axis refreshes readings and turns off transitions while keeping cooling policies active.
+
+![Dark dashboard with Tools and the moon icon at the top right](screenshots/02-desk-dark-en.png)
 
 <details>
-<summary>Compare the light dashboard in Chinese. Click EN / 中 at the far right to switch back.</summary>
+<summary>Compare the light dashboard in Chinese. To switch back, choose 工具 → English at the top right.</summary>
 
 ![Chinese dashboard with 深度调节 for Fine-tune and 快捷操控 for Quick controls](screenshots/03-desk-light-zh.png)
 

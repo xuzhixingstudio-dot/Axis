@@ -1090,7 +1090,8 @@ internal static partial class Loc
     internal static readonly Entry MainWindowOff = new("已关闭", "Off");
     internal static readonly Entry SwitchToLightMode = new("切换到浅色", "Switch to light mode");
     internal static readonly Entry SwitchToDarkMode = new("切换到深色", "Switch to dark mode");
-    internal static readonly Entry SwitchToEnglish = new("切换到英文", "Switch to Chinese");
+    internal static readonly Entry InterfaceLanguage = new("语言", "Language");
+    internal static readonly Entry LanguageName = new("简体中文", "English");
     internal static readonly Entry ServiceReadOnly = new("服务只读", "Service read only");
     internal static readonly Entry Sandbox = new("模拟沙盒", "Sandbox");
     internal static readonly Entry Tools = new("工具", "Tools");

@@ -47,8 +47,43 @@ public sealed class LocalizationTests
             var source = File.ReadAllText(path);
             Assert.DoesNotMatch("""\.(Contains|StartsWith|EndsWith|IndexOf)\(\s*["'][^"'\r\n]*[\u3400-\u9fff]""", source);
             if (!Path.GetFileName(path).StartsWith("Loc.") && !path.EndsWith("Appearance.cs"))
-                Assert.DoesNotMatch(@"[\u3400-\u9fff]", source.Replace("EN / 中", ""));
+                Assert.DoesNotMatch(@"[\u3400-\u9fff]", source);
         }
+    }
+
+    [Fact]
+    public void OnlyToolsOffersLanguageSelectionIncludingInServiceView()
+    {
+        // WinUI cannot be opened on the portable test target. Check the shell wiring here.
+        var window = File.ReadAllText(Path.Combine(Folder(), "MainWindow.cs"));
+        string Method(string signature)
+        {
+            var start = window.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, signature);
+            return window[start..window.IndexOf("\n    }", start, StringComparison.Ordinal)];
+        }
+        var bar = Method("Element TopBar()");
+        Assert.DoesNotContain("Language", bar, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("English", bar);
+        Assert.Contains("actions.Children.Add(ToolMenu());", bar);
+        Assert.Contains("actions.Children.Add(theme);", bar);
+
+        var tools = Method("Element ToolMenu()");
+        Assert.Contains("flyout.Opening", tools);
+        Assert.Contains("Loc.InterfaceLanguage.Text", tools);
+        Assert.Contains("(Loc.LanguageName.Zh, Loc.Current == Language.Zh, () => Choose(Language.Zh))", tools);
+        Assert.Contains("(Loc.LanguageName.En, Loc.Current == Language.En, () => Choose(Language.En))", tools);
+        Assert.Matches(@"menu\.Children\.Add\(row\);\s+if \(daemon\) return;", tools);
+        Assert.Matches(@"flyout\.Hide\(\);\s+SetLanguage\(language\);", tools);
+        Assert.Contains("Loc.SafetyDiagnostics.Text", tools);
+        Assert.Contains("OpenFirmwareCenter", tools);
+        Assert.Contains("ToggleBattery", tools);
+
+        var change = Method("void SetLanguage(Language language)");
+        Assert.Contains("settings with { Language = language }", change);
+        Assert.Contains("Loc.Select(settings);", change);
+        Assert.Contains("Build();", change);
+        Assert.Contains("SaveSettings();", change);
     }
 
     [Theory]
@@ -83,6 +118,11 @@ public sealed class LocalizationTests
             Assert.Equal("Rainbow", ConsoleLabels.Memory(MemoryAction.Rainbow));
             Assert.Equal(MemoryAction.Rainbow, Appearance.Action("彩虹"));
             Assert.False(Loc.ShowPlate(Loc.Dashboard.Text, "SYSTEM"));
+            var chinese = restored with { Language = Language.Zh };
+            Loc.Select(chinese);
+            Assert.Equal("工具", Loc.Tools.Text);
+            Assert.True(chinese.Save(path));
+            Assert.Equal(new UiSettings(Language.Zh, true), UiSettings.Load(path));
             Assert.Equal("untouched", File.ReadAllText(ledger));
             File.WriteAllText(path, "{");
             Assert.Equal(new UiSettings(), UiSettings.Load(path));
@@ -101,6 +141,10 @@ public sealed class LocalizationTests
                 Loc.Select(new(language));
                 var english = language == Language.En;
                 var brand = english ? "Axis" : "执一";
+                Assert.Equal(english ? "Tools" : "工具", Loc.Tools.Text);
+                Assert.Equal(english ? "Language" : "语言", Loc.InterfaceLanguage.Text);
+                Assert.Equal("简体中文", Loc.Reported(Loc.LanguageName.Zh));
+                Assert.Equal("English", Loc.Reported(Loc.LanguageName.En));
                 Assert.Equal(brand, Loc.ProductName.Text);
                 Assert.Equal(brand, TrayLabels.Tip);
                 Assert.Equal(english ? "Open Axis" : "打开执一", TrayLabels.Open);

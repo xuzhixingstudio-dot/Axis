@@ -308,16 +308,12 @@ public sealed partial class MainWindow : Window
             ToolTipService.SetToolTip(arena, Loc.ReduceMotionAndPollingIndependentCoolingSafeguards.Text);
             binder.Bind(() => state.Competitive, on => { lamp.Background = B(on ? Mint : P.Inactive); NameOf(arena, Loc.CompetitiveMode.Text + (on ? Loc.MainWindowOn.Text : Loc.MainWindowOff.Text)); });
             actions.Children.Add(arena);
-            actions.Children.Add(ToolMenu());
         }
+        actions.Children.Add(ToolMenu());
         var theme = Btn(Icon(P.Dark ? "\uE708" : "\uE706", 14, Ink), () => ThemeToggle?.Invoke(), CardFill, width: 34, pad: 0);
         ToolTipService.SetToolTip(theme, P.Dark ? Loc.SwitchToLightMode.Text : Loc.SwitchToDarkMode.Text);
         NameOf(theme, P.Dark ? Loc.SwitchToLightMode.Text : Loc.SwitchToDarkMode.Text);
         actions.Children.Add(theme);
-        var language = Btn("EN / 中", ToggleLanguage, CardFill, pad: 10);
-        NameOf(language, Loc.SwitchToEnglish.Text);
-        ToolTipService.SetToolTip(language, Loc.SwitchToEnglish.Text);
-        actions.Children.Add(language);
         actions.Margin = new(0, 0, 123, 0);
 
         Element mode = Unified ? ReadOnly ? Tag(Loc.DisplayConsoleReadOnly.Text) : new Border() : daemon ? Tag(Loc.ServiceReadOnly.Text) : Tag(Loc.Sandbox.Text);
@@ -337,7 +333,12 @@ public sealed partial class MainWindow : Window
         var alert = T("", FCaption, Red, true);
         var lamp = Dot(Red, 6);
         var tools = Btn(H(8, Icon("\uE713", 14, Ink), T(Loc.Tools.Text, FSmall, Ink, true), lamp, alert), () => { }, CardFill);
-        binder.Bind(() => (Alerts(), state.GlobalMaintenance || state.MaintenanceVendors.Count > 0 || firmwareCenter?.Session.UpdatingDeviceId != null), x =>
+        if (daemon)
+        {
+            lamp.Visibility = alert.Visibility = Visibility.Collapsed;
+            NameOf(tools, Loc.Tools.Text);
+        }
+        else binder.Bind(() => (Alerts(), state.GlobalMaintenance || state.MaintenanceVendors.Count > 0 || firmwareCenter?.Session.UpdatingDeviceId != null), x =>
         {
             var ((faults, attention), maintenance) = x;
             lamp.Visibility = faults > 0 || attention || maintenance ? Visibility.Visible : Visibility.Collapsed;
@@ -352,6 +353,21 @@ public sealed partial class MainWindow : Window
         flyout.Opening += (_, _) =>
         {
             menu.Children.Clear();
+            void Choose(Language language)
+            {
+                flyout.Hide();
+                SetLanguage(language);
+            }
+            var languages = Segmented([
+                (Loc.LanguageName.Zh, Loc.Current == Language.Zh, () => Choose(Language.Zh)),
+                (Loc.LanguageName.En, Loc.Current == Language.En, () => Choose(Language.En))
+            ]);
+            var row = Columns(12, (0, T(Loc.InterfaceLanguage.Text, FBody, Ink, true)), (1, languages));
+            row.Margin = new(12, 6, 12, 6);
+            menu.Children.Add(row);
+            if (daemon) return;
+
+            menu.Children.Add(Rule());
             var (faults, attention) = Alerts();
             void Item(string glyph, string name, string note, string color, Action open)
             {
@@ -391,9 +407,9 @@ public sealed partial class MainWindow : Window
     {
         if (!settings.Save(UiSettings.FilePath)) Notify(Loc.CouldNotSavePreferencesPreviousSettingsWill.Text, fault: true);
     }
-    void ToggleLanguage()
+    void SetLanguage(Language language)
     {
-        settings = settings with { Language = Loc.English ? Language.Zh : Language.En };
+        settings = settings with { Language = language };
         Loc.Select(settings);
         Title = Loc.ProductName.Text;
         LanguageChanged?.Invoke();
