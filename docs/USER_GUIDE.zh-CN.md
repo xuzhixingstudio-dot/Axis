@@ -4,7 +4,7 @@
 
 **第一次用，建议先试模拟模式。** 选鼠标，把灵敏度从 1,600 点到 800，看大数字跟着变。整个过程不动你的真鼠标。想看看自己的电脑能调什么，再用只读模式打开。
 
-[安装与启动](#start) · [看懂工作台](#desk) · [屏幕](#display) · [声音](#audio) · [散热](#cooling) · [灯光](#lights) · [组合键与固件](#firmware) · [常见问题](#faq)
+[安装与启动](#start) · [看懂工作台](#desk) · [屏幕](#display) · [声音](#audio) · [散热](#cooling) · [灯光](#lights) · [组合键与固件](#firmware) · [添加外设驱动](#drivers) · [常见问题](#faq)
 
 <a id="start"></a>
 ## 3 分钟上手
@@ -135,6 +135,77 @@
 1. **先认准型号。** 对照设备标签和当前版本。点「释放并下载官方工具」或「安全让位并前往官方更新」。执一会先放开选中的设备，让厂商工具能接手。若释放未确认，先停下。
 2. **由你启动官方工具。** 直下的可执行工具通过验签后，核对「已验签」旁的发布者，再点「启动官方工具」。也可点「官方网页」，按厂商说明操作。若显示压缩包未验签，请另行核对。执一不会自动运行下载文件，也不会代刷固件。
 3. **更新完再回来。** 关闭官方工具，点「更新后复读版本」或「更新完成，重新读取并恢复接管」。看前后版本，缺少读数时去设备或官方工具里核实。
+
+<a id="drivers"></a>
+
+## 如何添加自己的外设驱动
+
+先查[设备支持表](SUPPORTED_DEVICES.md)。如果同系列鼠标已经能用，只差认出你的型号，先试方式一。如果鼠标能认出，但读取电量需要一条全新的命令，就用方式二。
+
+### 方式一：免写代码，5 分钟添加型号识别（JSON 协议包）
+
+适用于已有协议族，例如 Logitech HID++ 2.0、QMK/VIA、DDC/CI、LampArray、NVML 和部分 Nuvoton/ITE 传感器。OpenRGB 相关灯光先查现有适配器，`OpenRGB` 不能直接填进 `protocolFamily`。
+
+1. **找到设备编号。** 用只读模式启动，打开「工具 → 安全与诊断 → 协议包与硬件识别」，点「导出脱敏硬件报告」。在 `%LocalAppData%\UniHub\reports\` 打开报告，找到目标鼠标同一条记录里的 `vid`、`pid`、`usagePage` 和 `reportLength`。
+2. **用记事本建一个文件。** 复制下例，按[协议包规范](OPEN_SOURCE_PACK_SPEC.md)改成自己的型号和实测字段。`BEEF` 是虚构的产品编号。下例仅适用于已确认使用 HID++ 2.0 长报告、支持电量读取的鼠标。另存为 `%LocalAppData%\UniHub\packs\example-pointer.json`，选「所有文件」和 UTF-8，避免末尾多出 `.txt`。
+
+```json
+{
+  "version": 1,
+  "id": "example-pointer",
+  "license": "MIT",
+  "verifiedOnHardware": false,
+  "forbiddenOpcodes": ["firmware", "bootloader", "flash", "ota", "bios", "vbios"],
+  "rules": [
+    {
+      "model": "Example Pointer",
+      "protocolFamily": "hidpp2",
+      "vid": "046D",
+      "pid": "BEEF",
+      "usagePage": "FF00",
+      "reportLength": 20,
+      "permission": "read",
+      "capabilities": ["battery"]
+    }
+  ]
+}
+```
+
+3. **回到同一页，点「重新加载协议包」。** 无需重启，核对识别结果。没命中就先看诊断，再逐项核对四个字段。这个包只做识别和只读能力映射，不能执行任意代码、添加读取命令或授权写入。
+
+想换外观，可以按[图片命名说明](../assets/devices/README.md)把透明 PNG 放到 `%LocalAppData%\UniHub\assets\devices\`。想让大家都能用，把验证过的 JSON 放进仓库的 `protocols/packs/`，按[贡献指南](../CONTRIBUTING.md)提交 PR，附脱敏证据和测试范围。
+
+### 方式二：写完整读写驱动（全新品牌或新协议的 C# 插件）
+
+当前版本需要把驱动编进应用。先读[安全规则](../SECURITY.md)，再在源码根目录操作。
+
+**1. 生成只读起点。** 用 PowerShell 7.4 或更高版本运行[脚手架](../scripts/new-adapter.ps1)。想先看会创建什么，在命令末尾加 `-WhatIf`。
+
+```powershell
+pwsh ./scripts/new-adapter.ps1 -Id AcmeMouse -Category Pointer -VendorName Acme
+```
+
+驱动在 `src/adapters/UniHub.Adapter.AcmeMouse/`，独立测试工程在 `tests/UniHub.Adapter.AcmeMouse.Tests/`。
+
+**2. 用自己的协议替换示例。** 在 `manifest.json` 声明能力，再分四处完成工作。
+
+- `Probe.cs` 只读识别，区分接收器在线和鼠标已唤醒。
+- `Codec.cs` 只负责把数据转成字节、再把字节解读成结果。禁止设备或文件读写，禁止固件、Bootloader 和刷写指令。
+- `Driver.cs` 连接或重连时先读现状（Pull-First）。写完另发读取请求，值不符就停写并显示目标值和实际值。支持一键释放设备句柄。
+- `fixtures/` 存放去掉序列号、真实采样时间的样本。在 `tests/` 用样本验证正常响应、休眠和回读不符。
+
+**3. 接到现有界面。** 把驱动和测试工程加入 `UniHub.sln` 和 `UniHub.CrossPlatform.slnf`。按五层依赖规则，驱动只依赖共享契约和传输层。只在 `src/UniHub.Host/` 或 `src/UniHub.Daemon/` 绑定驱动，把功能映射到 `UniHub.Shared` 标准能力。**无需也不允许在 `UniHub.UI` 写品牌专属页。** 保持引用可选，移除插件目录后整仓仍须零报错编译。
+
+**4. 在 Windows 本地验证。** 依次检查协议、更新设备表、编译并运行测试。
+
+```powershell
+pwsh ./scripts/validate-protocols.ps1
+pwsh ./scripts/generate-supported-devices.ps1
+dotnet build UniHub.sln -c Release
+dotnet test UniHub.sln -c Release --no-build -m:1
+```
+
+离线测试通过后，按[贡献指南](../CONTRIBUTING.md)分别记录真机读取、写后回读和恢复结果。没测的项目写明「未验证」。
 
 <a id="faq"></a>
 ## 实用小技巧与常见问题

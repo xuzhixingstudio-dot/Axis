@@ -4,7 +4,7 @@ English · [简体中文](USER_GUIDE.zh-CN.md) · [Home](../README.md) · [Suppo
 
 **New to Axis? Try the sandbox first.** Select the mouse, click 800 instead of 1,600 and watch the big number change. Your real mouse stays exactly as it was. To find out what Axis can see on your own PC, open it in read-only mode next.
 
-[Get started](#start) · [Dashboard](#desk) · [Displays](#display) · [Audio](#audio) · [Cooling](#cooling) · [Lighting](#lights) · [Shortcuts and firmware](#firmware) · [FAQ](#faq)
+[Get started](#start) · [Dashboard](#desk) · [Displays](#display) · [Audio](#audio) · [Cooling](#cooling) · [Lighting](#lights) · [Shortcuts and firmware](#firmware) · [Add a driver](#drivers) · [FAQ](#faq)
 
 <a id="start"></a>
 ## Get started in 3 minutes
@@ -135,6 +135,77 @@ The yellow notice means this is a rehearsal. Both the download and the signature
 1. **Match the model.** Check the device label and current version. Click **Release & Download Official Tool** or **Release and open official site**. Axis lets go of the selected device so the vendor can take over. Stop if release is unconfirmed.
 2. **Start the vendor tool yourself.** For a directly downloaded executable, check the publisher beside **Verified** before clicking **Launch Official Tool**. If you use **Official Page**, follow the vendor's instructions. Check any archive marked unsigned separately. Axis never runs downloads automatically or flashes firmware for you.
 3. **Come back after the update.** Close the vendor tool and choose **Re-check Version** or **Update finished · Read again and resume**. Compare the versions. If a reading is missing, check on the device or in the official tool.
+
+<a id="drivers"></a>
+
+## How to Add Your Own Peripheral Driver
+
+Check the [supported devices](SUPPORTED_DEVICES.md) first. If a similar mouse works and Axis just needs to recognize your model, try option 1. If reading the battery requires a new command, use option 2.
+
+### Option 1: Add model recognition in five minutes with a JSON pack (no coding)
+
+This works with existing families such as Logitech HID++ 2.0, QMK/VIA, DDC/CI, LampArray, NVML and some Nuvoton/ITE sensors. For OpenRGB lighting, check the existing adapter first. The pack format does not accept `OpenRGB` as a `protocolFamily` value.
+
+1. **Find the device identifiers.** Start in read-only mode. Go to **Tools → Safety & diagnostics → Protocol packs & detection** and select **Export redacted report**. Open the report in `%LocalAppData%\UniHub\reports\`. Find `vid`, `pid`, `usagePage` and `reportLength` in the same entry for your mouse.
+2. **Create a file in Notepad.** Copy the example and follow the [pack specification](OPEN_SOURCE_PACK_SPEC.md) to replace the model and matching fields with your own values. The product ID `BEEF` is fictional. Use this example only for a mouse confirmed to support HID++ 2.0 long reports and battery readings. Save as `%LocalAppData%\UniHub\packs\example-pointer.json`. Choose **All files** and UTF-8 to avoid an extra `.txt` extension.
+
+```json
+{
+  "version": 1,
+  "id": "example-pointer",
+  "license": "MIT",
+  "verifiedOnHardware": false,
+  "forbiddenOpcodes": ["firmware", "bootloader", "flash", "ota", "bios", "vbios"],
+  "rules": [
+    {
+      "model": "Example Pointer",
+      "protocolFamily": "hidpp2",
+      "vid": "046D",
+      "pid": "BEEF",
+      "usagePage": "FF00",
+      "reportLength": 20,
+      "permission": "read",
+      "capabilities": ["battery"]
+    }
+  ]
+}
+```
+
+3. **Return to the same page and select Reload packs.** Check the match immediately, without restarting. If nothing matches, check the diagnostics and compare all four fields. This pack only identifies the model and maps a read-only capability. It cannot run arbitrary code, add a read command or grant write access.
+
+For a custom image, follow the [naming guide](../assets/devices/README.md) and put a transparent PNG in `%LocalAppData%\UniHub\assets\devices\`. To share your pack, add the tested JSON to `protocols/packs/` in the repository and follow the [contribution guide](../CONTRIBUTING.md) to open a PR with redacted evidence and test coverage.
+
+### Option 2: Build a C# driver for a new brand or protocol with read and write support
+
+The current release compiles drivers into the app. Read the [safety rules](../SECURITY.md) and start in the repository root.
+
+**1. Generate a read-only starting point.** Run the [scaffolding script](../scripts/new-adapter.ps1) in PowerShell 7.4 or later. Append `-WhatIf` to preview the files first.
+
+```powershell
+pwsh ./scripts/new-adapter.ps1 -Id AcmeMouse -Category Pointer -VendorName Acme
+```
+
+The driver goes in `src/adapters/UniHub.Adapter.AcmeMouse/` and its independent test project in `tests/UniHub.Adapter.AcmeMouse.Tests/`.
+
+**2. Replace the sample protocol.** Declare capabilities in `manifest.json`, then work through these four parts.
+
+- `Probe.cs` identifies the device without writing. Distinguish an online receiver from an awake mouse.
+- `Codec.cs` encodes and decodes bytes without file or device I/O. Never include firmware, bootloader or flash commands.
+- `Driver.cs` reads the current state on connection and reconnection (Pull-First). After a write, issue a separate read. On mismatch, stop writing and show the target and actual values. Provide one-click release of device handles.
+- `fixtures/` holds samples stripped of serial numbers and real capture times. Use them in `tests/` to cover normal responses, sleeping devices and readback mismatches.
+
+**3. Connect the driver to the existing interface.** Add both projects to `UniHub.sln` and `UniHub.CrossPlatform.slnf`. Under the five-layer rules, adapters depend only on shared contracts and transport. Bind the adapter only in `src/UniHub.Host/` or `src/UniHub.Daemon/` and map its features to standard `UniHub.Shared` capabilities. **Do not add a brand-specific page to `UniHub.UI`.** Keep references optional so the entire solution builds without errors when the adapter directory is removed.
+
+**4. Verify locally on Windows.** Check the protocols, regenerate the device list, build and run the tests in order.
+
+```powershell
+pwsh ./scripts/validate-protocols.ps1
+pwsh ./scripts/generate-supported-devices.ps1
+dotnet build UniHub.sln -c Release
+dotnet test UniHub.sln -c Release --no-build -m:1
+```
+
+After offline tests pass, follow the [contribution guide](../CONTRIBUTING.md) to report hardware reads, write readbacks and restoration separately. Mark anything you did not test as unverified.
 
 <a id="faq"></a>
 ## Tips and frequently asked questions
