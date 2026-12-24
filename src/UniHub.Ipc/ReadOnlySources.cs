@@ -51,3 +51,47 @@ public sealed record ReadOnlySources(IReadOnlyPeripheralSource? Peripherals = nu
         devices.GetValueOrDefault(id[GpuPrefix.Length..]) is { Category: DeviceCategory.Gpu } dedicated &&
         dedicated.VendorKey.Equals(devices[id].VendorKey, StringComparison.OrdinalIgnoreCase);
 }
+
+// Only the built-in host supplies this channel. Neither a discovered Device nor
+// a protocol pack registers a target. The public device slots remain read-only.
+public interface IExperimentalPeripheralSource : IGuardedPeripheralSource
+{
+    ImmutableArray<ExperimentalEntry> Load();
+    void Save(ExperimentalEntry entry);
+    ImmutableDictionary<string, ExperimentalReading> Observations { get; }
+    ExperimentalReading? ReadCurrent(string id, Func<bool> admitted);
+    // Recheck connection, fingerprint, operation, expected value and admission
+    // at the hardware boundary. Return only the result of a separate GET.
+    (Outcome Outcome, int? Actual) Apply(ExperimentalReading baseline, ExperimentalOperation operation,
+        int target, Func<bool> admitted);
+    void BindPanel(ExperimentalDeviceState state, ExperimentalReading? reading, int? target, int? actual) { }
+}
+
+public sealed record ExperimentalEntry(string DeviceId, ExperimentalConsentRecord? Consent = null,
+    string? Connection = null, ExperimentalUndo? Undo = null, ExperimentalOperation? Fault = null);
+public sealed record ExperimentalUndo(ExperimentalDeviceFingerprint Fingerprint, string Name,
+    ExperimentalOperation Operation, int Previous, int Applied);
+
+public sealed record ExperimentalReading(string DeviceId, ExperimentalDeviceFingerprint? Fingerprint,
+    string Connection, bool Reviewed, bool Conflict, int? Dpi, ImmutableArray<RangeSpec> DpiRanges,
+    int? Hertz, ImmutableArray<int> Rates)
+{
+    public bool HostMode { get; init; }
+    public int? Current(ExperimentalOperation op) => op switch
+    {
+        ExperimentalOperation.LogitechDpi => Dpi,
+        ExperimentalOperation.LogitechPollingRate => Hertz,
+        _ => null
+    };
+    public bool Supports(ExperimentalOperation op, int value) => value > 0 && op switch
+    {
+        ExperimentalOperation.LogitechDpi => !DpiRanges.IsDefaultOrEmpty && DpiRanges.Any(r => r.Contains(value)),
+        ExperimentalOperation.LogitechPollingRate => !Rates.IsDefaultOrEmpty && Rates.Contains(value),
+        _ => false
+    };
+}
+
+// Local-only, deliberately unrelated to Write/Patch (including scenes and bulk restore).
+public sealed record ApplyExperimentalChange(string DeviceId, ExperimentalDeviceFingerprint Fingerprint,
+    string Connection, ExperimentalOperation Operation, int Target) : HubCommand;
+public sealed record RetryExperimentalRead(string DeviceId) : HubCommand;

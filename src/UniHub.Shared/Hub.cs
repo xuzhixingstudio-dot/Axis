@@ -86,6 +86,8 @@ public sealed record HubSnapshot(ImmutableDictionary<string, Device> Devices, Im
     ImmutableArray<Conflict> Conflicts, string? ActiveScene, DateTimeOffset? DisplayConfirmationDeadline,
     bool Competitive, bool GlobalMaintenance, ImmutableHashSet<string> MaintenanceVendors)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImmutableDictionary<string, ExperimentalDeviceState>? ExperimentalDevices { get; init; }
     public string? SizePreviewDevice { get; init; }
     public LiveStatus? Live { get; init; }
     public bool ThermalWatchdogActive => Live is null;

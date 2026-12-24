@@ -57,7 +57,8 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(ISafeShutdownHubClient client, AppRunMode? mode, Action<string, CapabilityId, byte?> mismatch,
         Action<HubSnapshot> show, IFirmwareCenter? firmwareCenter, IBoardSetup? boardSetup = null,
-        IDeviceAssetActions? imageActions = null, IProtocolPackImporter? packImporter = null)
+        IDeviceAssetActions? imageActions = null, IProtocolPackImporter? packImporter = null,
+        IUpdateChecker? updateChecker = null)
     {
         Loc.Select(settings);
         this.mode = mode;
@@ -66,6 +67,7 @@ public sealed partial class MainWindow : Window
         this.boardSetup = boardSetup;
         this.imageActions = imageActions;
         this.packImporter = packImporter;
+        this.updateChecker = updateChecker;
         hub = client;
         state = initial = new(ImmutableDictionary<string, Device>.Empty, [], [], null, null, false, false, []);
         fail = mismatch;
@@ -460,7 +462,7 @@ public sealed partial class MainWindow : Window
             NameOf(tools, Loc.Tools.Text + (faults > 0 ? Loc.Alerts.Format(faults) : attention ? Loc.ServiceNeedsAttention.Text : maintenance ? Loc.MainWindowFirmwareMaintenance.Text : ""));
         });
         var menu = V(4);
-        menu.Width = 300;
+        menu.Width = 344;
         var viewport = new ScrollViewer { Content = menu };
         var flyout = Popup(viewport);
         flyout.Opening += (_, _) =>
@@ -495,6 +497,7 @@ public sealed partial class MainWindow : Window
             }
             Item("\uE72E", Loc.SafetyDiagnostics.Text, faults > 0 ? Loc.DevicesNeedVerification.Format(faults) : attention ? Loc.ServiceOrSomeReadingsUnavailable.Text : Loc.DriversConflictsAndVerification.Text, faults > 0 ? Red : attention ? Amber : Slate, () => Navigate("safety"));
             BuildBoardSetupEntry(menu, flyout);
+            if (updateChecker != null) BuildUpdateMenu(menu, flyout);
             var updating = firmwareCenter?.Session.UpdatingDeviceId != null;
             Item("\uE90F", firmwareCenter == null ? Loc.FirmwareMaintenance.Text : Loc.UpdateMenu.Text,
                 updating ? Loc.UpdateInProgress.Text : state.GlobalMaintenance ? Loc.AllDevicesUnderMaintenance.Text : state.MaintenanceVendors.Count > 0 ? string.Join(" · ", state.MaintenanceVendors) + Loc.UnderMaintenance.Text : Loc.ReleaseDevicesForTheVendorApp.Text,
@@ -555,6 +558,8 @@ public sealed partial class MainWindow : Window
         {
             BuildBoardSetupBanner(list);
             BuildUnmatchedStrip(list);
+            BuildExperimentalRecoveryStrip(list);
+            if (updateChecker != null) BuildUpdateStrip(list);
         }
         countdown = null;
         seconds = null;

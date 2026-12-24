@@ -19,21 +19,32 @@ public sealed class LocalContractTests
     }
 
     [Fact]
-    public async Task NamedPipeRejectsLocalCommandBeforeConnectionAndDuringFrameDecode()
+    public Task NamedPipeRejectsLocalCommandBeforeConnectionAndDuringFrameDecode() => RejectLocal(Request);
+
+    private const ExperimentalOperation Dpi = ExperimentalOperation.LogitechDpi;
+
+    [Fact] public Task RejectGrant() => RejectLocal(new GrantExperimentalConsent(Key, new(1, 2, "test", "1", "1"), [Dpi]));
+    [Fact] public Task RejectRevoke() => RejectLocal(new RevokeExperimentalConsent(Key));
+    [Fact] public Task RejectConfirm() => RejectLocal(new ConfirmExperimentalChange(Key, Dpi, DateTimeOffset.UnixEpoch));
+    [Fact] public Task RejectRevert() => RejectLocal(new RevertExperimentalChange(Key, Dpi, DateTimeOffset.UnixEpoch));
+    [Fact] public Task RejectRecover() => RejectLocal(new RecoverExperimentalChange(Key, Dpi));
+    [Fact] public Task RejectDismiss() => RejectLocal(new DismissExperimentalRecovery(Key, Dpi));
+
+    private static async Task RejectLocal<T>(T command) where T : HubCommand
     {
-        await Assert.ThrowsAsync<NotSupportedException>(() => new NamedPipeHubClient().ExecuteAsync(Request).AsTask());
+        await Assert.ThrowsAsync<NotSupportedException>(() => new NamedPipeHubClient().ExecuteAsync(command).AsTask());
         using var stream = new MemoryStream();
         var token = Guid.NewGuid();
-        await Assert.ThrowsAsync<NotSupportedException>(() => Frames.WriteAsync(stream, new UiRequest(token, Request)).AsTask());
-        await Assert.ThrowsAsync<NotSupportedException>(() => Frames.WriteAsync(stream, Request).AsTask());
+        var request = new UiRequest(token, command);
+        Assert.True(NamedPipeHubServer.Accepts(new(token, null), token));
+        Assert.False(NamedPipeHubServer.Accepts(request, token));
+        await Assert.ThrowsAsync<NotSupportedException>(() => Frames.WriteAsync(stream, request).AsTask());
+        await Assert.ThrowsAsync<NotSupportedException>(() => Frames.WriteAsync(stream, command).AsTask());
         Assert.Equal(0, stream.Length);
-        var body = JsonSerializer.SerializeToUtf8Bytes(new
-        {
-            Token = token, Command = new Dictionary<string, object>
-            {
-                ["$type"] = nameof(PrepareHardwareReport), ["Keys"] = Request.Keys, ["Model"] = Request.Model!
-            }
-        });
+        var wire = new Dictionary<string, object> { ["$type"] = typeof(T).Name };
+        foreach (var field in JsonSerializer.SerializeToElement(command).EnumerateObject())
+            wire.Add(field.Name, field.Value);
+        var body = JsonSerializer.SerializeToUtf8Bytes(new { Token = token, Command = wire });
         var header = new byte[4];
         BinaryPrimitives.WriteInt32LittleEndian(header, body.Length);
         stream.Write(header);

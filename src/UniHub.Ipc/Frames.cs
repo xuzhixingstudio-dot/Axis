@@ -21,19 +21,26 @@ public static class Frames
         Converters = { new LayerKeyConverter() }
     };
 
+    // These commands depend on the interactive process's device identity and local state.
+    internal static bool IsLocalOnlyCommand(Type type) =>
+        type == typeof(PrepareHardwareReport) ||
+        type == typeof(GrantExperimentalConsent) || type == typeof(RevokeExperimentalConsent) ||
+        type == typeof(ConfirmExperimentalChange) || type == typeof(RevertExperimentalChange) ||
+        type == typeof(RecoverExperimentalChange) || type == typeof(DismissExperimentalRecovery);
+
     private static void Configure(JsonTypeInfo info)
     {
         // Also reject a direct frame that bypasses the HubCommand envelope.
-        if (info.Type == typeof(PrepareHardwareReport) || info.Type == typeof(HardwareReportDraft) ||
+        if (IsLocalOnlyCommand(info.Type) || info.Type == typeof(HardwareReportDraft) ||
             info.Type == typeof(UnmatchedDevice))
-            throw new NotSupportedException("Local report only.");
+            throw new NotSupportedException("Local contract only.");
         if (info.Type == typeof(HubCommand) || info.Type == typeof(Patch) || info.Type == typeof(MatrixEdit) ||
             info.Type == typeof(Capability) || info.Type == typeof(ControlValue))
         {
             // Only concrete records from the host's Shared contract can appear on the wire.
             info.PolymorphismOptions = new();
             foreach (var type in typeof(HubCommand).Assembly.GetExportedTypes())
-                if (type.IsSealed && type != typeof(PrepareHardwareReport) && info.Type.IsAssignableFrom(type))
+                if (type.IsSealed && info.Type.IsAssignableFrom(type) && !IsLocalOnlyCommand(type))
                     info.PolymorphismOptions.DerivedTypes.Add(new(type, type.Name));
         }
         foreach (var property in info.Properties.ToArray())

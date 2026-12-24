@@ -14,6 +14,14 @@ P1 宿主通过 `ReadOnlyReceiver` 接入。首次轮询不主动扫描，之后
 4. 实机核准后才传入第四个参数 `authorize(slot, capability)`。由宿主核对设备绑定、维护锁、会话、操作来源和权限。协议包匹配本身不授予写入。将最新 Snapshot 原对象交给 `WriteDpiAsync(snapshot, sensorIndex, dpi, token)` 或 `WriteRateAsync(snapshot, new SetPollingRate(hz), token)`，随后替换为返回的 `State`，展示 `Outcome`、`Target`、`Actual` 及 `State.Warning`。出现失配时停止当前写入。普通轮询保留该槽位对应能力的只读状态，用户明确重试时调用 `RetryAsync(slot, capability, token)`，只重新读取，成功后可再次手动设置。
 5. 维护、拔出或重新配对时调用 `Release()` 或 `Dispose()`，取消在途请求并关闭两条通道。接收器槽位共享句柄，释放会影响同一接收器的全部槽位。恢复接管时重新打开并 Pull，旧快照失效。该插件不做后台重连。
 
+## P2-J 本机试验
+
+普通能力始终只读。内置试验名单只认 [G502 HERO 的 USB C08B](https://github.com/pwr-Solaar/Solaar/blob/master/docs/devices/G502%20SE%20Hero%20Gaming%20Mouse%20C08B.txt) 和 [G305 的无线 4074](https://github.com/pwr-Solaar/Solaar/issues/1040) 两种完整型号记录。仅用 2201 的单传感器 DPI 和 8060 的回报率。未确认型号、其他传输组合、8061 回报率及社区识别结果不开放试验。硬件尚待实测。
+
+- 按 [Solaar 的设备信息解析](https://github.com/pwr-Solaar/Solaar/blob/master/lib/logitech_receiver/hidpp20.py) 读取 0003 函数 0 的单机编号、传输标记和六字节型号，以及函数 1 的应用固件实体。只保留单机摘要，与物理父设备摘要和槽位一起计算身份。另核对 VID、PID、固件、应用版本和当前连接代次。8100 只用函数 2 读取模式，仅在已有电脑控制模式下试验，不主动切换。
+- 控制端通过独立本机命令核验同意。每次操作复查冲突软件和锁定状态。与轮询共用接收器通道，绕过旧缓存重读，核对型号、身份、模式、实际值和支持范围，设置一次后另发 GET。不会修改普通能力的权限。
+- 独立记录在本地 UniHub 目录的 experimental.json。15 秒内可保留或撤销。超时、主动撤销和退出前都要重读，仍是刚写入的值才恢复。异常退出不启动恢复计时器，等待用户决定。失配后只允许通过手动重读重新核实，绝不自动重试。
+
 ## 报文约定
 
 - Short 为 10 加 6 字节，Long 为 11 加 19 字节。报告 ID 后依次是设备索引、动态特征索引、函数高四位与软件标识低四位、参数。多字节值大端。单个接收器串行请求，每次等待上限 1 秒，核对槽位、特征、函数、软件标识及 Ping 回显。独立 Driver 可跳过异步通知，P1 严格读取遇到任何不匹配即停止。

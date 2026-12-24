@@ -5,6 +5,11 @@ namespace UniHub.Adapter.LogitechHidpp.Tests;
 // Independent wire-level peer. Unsupported calls fail the test, including any use of unknown features.
 internal sealed class Receiver : IReports
 {
+    public ushort DeviceModel { get; init; }
+    public bool HostMode { get; init; } = true;
+    public byte Unit { get; set; } = 9;
+    public byte Version { get; set; } = 1;
+    public bool Swap { get; set; }
     public bool LongRequests { get; init; }
     public bool BadSet { get; init; }
     public bool NoSet { get; init; }
@@ -49,6 +54,7 @@ internal sealed class Receiver : IReports
         }
         afterSet = false;
         ushort[] features = [0, Battery, 1, 5, 0x2201, Rate, 0xABCD];
+        if (DeviceModel != 0) features = [.. features, 3, 0x8100];
         int function = raw[3] >> 4;
         var p = raw[4..];
         byte[] data;
@@ -63,6 +69,14 @@ internal sealed class Receiver : IReports
                 if (ChangedIndex && id == 0x2201) index = 6;
                 data = [(byte)Math.Max(index, 0), 0, 1];
                 break;
+            case (7, 0) when DeviceModel != 0:
+                data = [2, 0, 0, 0, Unit, 0, (byte)(DeviceModel == 0xC08B ? 8 : 4),
+                    (byte)(DeviceModel >> 8), (byte)DeviceModel, 0, 0, 0, 0];
+                if (Swap) Unit++;
+                break;
+            case (7, 1) when DeviceModel != 0:
+                data = [p[0], 82, 81, 77, Version, 0, 0, 0]; break;
+            case (8, 2) when DeviceModel != 0: data = [(byte)(HostMode ? 2 : 1)]; break;
             case (2, 0): data = [(byte)(features.Length - 1)]; break;
             case (2, 1):
                 int feature = features[p[0]];

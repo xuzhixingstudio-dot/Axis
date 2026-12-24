@@ -10,6 +10,7 @@ public sealed class Driver : IDisposable
     private readonly IReports reports;
     private readonly Func<byte, CapabilityId, bool>? authorize;
     private readonly Func<bool>? readGuard;
+    private readonly ushort? experimentalProduct;
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly CancellationTokenSource lifetime = new();
     private readonly Dictionary<byte, Snapshot> current = [];
@@ -17,11 +18,12 @@ public sealed class Driver : IDisposable
     private int software = Random.Shared.Next(8, 16);
 
     internal Driver(Link link, IReports reports, Func<byte, CapabilityId, bool>? authorize = null,
-        Func<bool>? readGuard = null)
+        Func<bool>? readGuard = null, ushort? experimentalProduct = null)
     {
         Link = link;
         this.reports = reports;
-        this.authorize = readGuard == null ? authorize : null;
+        this.experimentalProduct = experimentalProduct;
+        this.authorize = readGuard == null || experimentalProduct != null ? authorize : null;
         this.readGuard = readGuard;
     }
 
@@ -80,6 +82,8 @@ public sealed class Driver : IDisposable
                     state = state with { Unavailable = state.Unavailable.Add(CapabilityId.PollingRate) };
                 }
             }
+            if (experimentalProduct is ushort product)
+                state = state with { Identity = await ExperimentalIdentity.ReadAsync(request, product, state) };
             if (retry == CapabilityId.Dpi && !state.Sensors.IsEmpty ||
                 retry == CapabilityId.PollingRate && state.Polling != null)
                 faults.Remove((slot, retry.Value));
@@ -195,6 +199,9 @@ public sealed class Driver : IDisposable
             byte index = state.Features[feature];
             if (await Probe.FindAsync(request, feature) != index)
                 throw new InvalidDataException("Feature index changed.");
+            if (experimentalProduct is ushort product && (state.Identity is not { HostMode: true } ||
+                await ExperimentalIdentity.ReadAsync(request, product, state) != state.Identity))
+                return new(Outcome.Locked, target, null, state with { Identity = null });
             int prior = dpi ? state.Sensors[sensor!.Value].Current : state.Polling!.Hz;
             byte read = feature == Codec.Rate ? (byte)1 : (byte)2;
             int actual;
@@ -212,6 +219,8 @@ public sealed class Driver : IDisposable
                 actual = fresh.Hz;
                 if (!fresh.Options.Contains(target)) return new(Outcome.Invalid, target, actual, Store(state));
             }
+            if (experimentalProduct != null && actual == target)
+                return new(Outcome.Invalid, target, actual, Store(state));
             if (actual != prior || authorize?.Invoke(slot, capability) != true)
                 return new(Outcome.Locked, target, actual, Store(state));
 
@@ -232,6 +241,9 @@ public sealed class Driver : IDisposable
                 actual = Codec.Hertz(feature, verification[0]);
                 state = state with { Polling = state.Polling! with { Hz = actual } };
             }
+            if (experimentalProduct is ushort verifiedProduct &&
+                await ExperimentalIdentity.ReadAsync(request, verifiedProduct, state) != state.Identity)
+                return new(Outcome.ReadbackMismatch, target, null, state with { Identity = null });
             if (target != actual)
             {
                 faults[(slot, capability)] = $"{capability} 目标 {target}，实际 {actual}，已降为只读";

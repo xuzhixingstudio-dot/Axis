@@ -85,6 +85,7 @@ public sealed class WindowAndModeTests
     [Theory]
     [InlineData("等待设备操作", "Pending device operations")]
     [InlineData("显示回滚", "Display rollback")]
+    [InlineData("试验恢复", "Experiment restore")]
     [InlineData("恢复游戏配置", "Restore game profile")]
     [InlineData("归还自动控制 · gpu", "Restore automatic cooling and power · gpu")]
     [InlineData("释放资源 · audio", "Release device resources · audio")]

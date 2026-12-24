@@ -9,6 +9,7 @@ public enum Presence { Awake, SleepingOrUnreachable, Empty, Unsupported, Timeout
 
 public sealed record Snapshot(byte DeviceIndex, Presence Presence)
 {
+    public ExperimentalIdentity? Identity { get; init; }
     public DeviceCategory? Category { get; init; }
     public Version? Protocol { get; init; }
     public string? Model { get; init; }

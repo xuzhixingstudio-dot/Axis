@@ -105,10 +105,16 @@ public sealed partial class LiveControlledHubClient
             if (resources == null)
             {
                 foreach (var view in views) view.StopHeartbeat();
+                await Check("试验恢复", () =>
+                {
+                    if (!RollbackExperimentsForLeave())
+                        throw new IOException("鼠标试验尚未确认恢复，已停止写入。再次退出将保留恢复提示。");
+                    return Task.CompletedTask;
+                }, "无待恢复的鼠标试验").ConfigureAwait(false);
                 await Check("显示回滚", () => { RollbackForLeave(); return Task.CompletedTask; },
                     "无未确认的拓扑或尺寸预览").ConfigureAwait(false);
                 // A game profile can write the display. Only undo it after rollback.
-                if (steps[^1].Succeeded)
+                if (steps.All(s => s.Succeeded))
                     foreach (var view in views)
                         await Check("恢复游戏配置", view.RestoreProfileForLeave, "已核对游戏配置").ConfigureAwait(false);
                 foreach (var view in views)

@@ -24,7 +24,10 @@ internal static partial class Kit
         SwitchRow(title, note, Switch(on, set, enabled, title));
     public static Element SwitchRow(string title, string? note, Element control)
     {
-        var text = V(1, T(title, FBody, Ink, true));
+        var label = T(title, FBody, Ink, true);
+        label.TextWrapping = TextWrapping.Wrap;
+        label.TextTrimming = TextTrimming.None;
+        var text = V(1, label);
         if (note != null) text.Children.Add(Wrap(note, FCaption, Slate));
         return Columns(14, (1, text), (0, control));
     }

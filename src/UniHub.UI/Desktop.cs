@@ -100,6 +100,7 @@ public sealed partial class MainWindow
         }
         var content = V(22, header, body);
         BuildImageActions(content, d);
+        BuildExperimentalBanner(content, d);
         if ((d.Category == DeviceCategory.Audio || d.Category == DeviceCategory.Keyboard && !d.Connected) && UiPolicy.Pending(d) is { } notice)
             content.Children.Insert(1, Wrap(notice, FSmall, P.IslandSecondary));
         if (ConflictProcesses(d.Id) is { Length: > 0 } conflicts) content.Children.Insert(1, ConflictNote(conflicts));

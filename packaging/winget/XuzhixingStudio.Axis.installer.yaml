@@ -1,0 +1,15 @@
+PackageIdentifier: XuzhixingStudio.Axis
+PackageVersion: __VERSION__
+InstallerType: inno
+Scope: machine
+MinimumOSVersion: 10.0.22000.0
+UpgradeBehavior: install
+InstallerSwitches:
+  Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+  SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART
+Installers:
+  - Architecture: x64
+    InstallerUrl: __INSTALLER_URL__
+    InstallerSha256: __INSTALLER_SHA256__
+ManifestType: installer
+ManifestVersion: 1.9.0

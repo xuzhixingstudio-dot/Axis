@@ -136,6 +136,15 @@ public sealed partial class LiveControlledHubClient : ISafeShutdownHubClient, ID
             guarded.BindGuard((vendor, id) => !frozen &&
                 Handle(ReadOnlySources.PeripheralPrefix + id, vendor) == HandleState.Acquired, () => peripheralPoll.Value);
         }
+        experiments = guarded as IExperimentalPeripheralSource;
+        if (experiments != null)
+        {
+            try
+            {
+                foreach (var record in experiments.Load()) entries.Add(record.DeviceId, record);
+            }
+            catch (Exception) { experimentalUnavailable = true; }
+        }
         hasGpuSupplement = supplements.Gpu != null;
         probes = new([.. telemetry.Select(s => Guard(s)), .. supplements.Probes()
             .Select(s => Guard(s, guarded != null && s.Name == ReadOnlySources.PeripheralName))]);
@@ -388,6 +397,7 @@ public sealed partial class LiveControlledHubClient : ISafeShutdownHubClient, ID
         var state = raw;
         return state with
         {
+            ExperimentalDevices = ExperimentalStates(),
             GlobalMaintenance = global, MaintenanceVendors = vendors,
             Live = stateUnavailable ? state.Live! with
                 { Unavailable = state.Live!.Unavailable.Add("安全状态不可用，写入已锁定") } : state.Live,
@@ -466,6 +476,8 @@ public sealed partial class LiveControlledHubClient : ISafeShutdownHubClient, ID
     internal ValueTask<Reply> ExecuteCore(HubCommand command, CancellationToken cancellationToken) =>
         new(Task.Run(() =>
         {
+            if (ExperimentalId(command) is { } deviceId)
+                return ExperimentalCommand(deviceId, command, cancellationToken);
             var id = command switch
             {
                 PullMacros pull => pull.DeviceId, WriteMacroSlot edit => edit.DeviceId,

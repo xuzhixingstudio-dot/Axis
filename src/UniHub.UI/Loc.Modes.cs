@@ -30,6 +30,9 @@ internal static partial class Loc
     internal static readonly Entry LeaveBlocked = new("安全检查未通过，已阻止离开", "Cannot leave safely");
     internal static readonly Entry LeavePending = new("等待设备操作", "Pending device operations");
     internal static readonly Entry LeaveRollback = new("显示回滚", "Display rollback");
+    internal static readonly Entry LeaveExperiment = new("试验恢复", "Experiment restore");
+    internal static readonly Entry LeaveExperimentFailed = new("鼠标试验尚未确认恢复，已停止写入。再次退出将保留恢复提示。",
+        "Mouse settings could not be verified after restore. Writes stopped. Exiting again keeps the recovery prompt.");
     internal static readonly Entry LeaveProfile = new("恢复游戏配置", "Restore game profile");
     internal static readonly Entry LeaveCooling = new("归还自动控制", "Restore automatic cooling and power");
     internal static readonly Entry LeaveRelease = new("释放资源", "Release device resources");
@@ -58,7 +61,8 @@ internal static partial class Loc
         {
             if (!English || !text.Any(c => c is >= '\u3400' and <= '\u9fff')) return text;
             Entry[] labels = [LeavePending, LeaveRollback, LeaveProfile, LeaveCooling, LeaveRelease, LeaveTimeout, LeaveCheck,
-                LeaveSize, LeaveTopology, LeaveGame, LeaveAuto, LeaveListener, LeaveLedger, LeaveSave, LeavePrevious];
+                LeaveExperiment, LeaveExperimentFailed, LeaveSize, LeaveTopology, LeaveGame, LeaveAuto, LeaveListener,
+                LeaveLedger, LeaveSave, LeavePrevious];
             return string.Join(" · ", text.Split(" · ").Select(part =>
                 labels.FirstOrDefault(e => e.Zh == part).En ??
                 (part.Any(c => c is >= '\u3400' and <= '\u9fff') ? fallback.En : part)));

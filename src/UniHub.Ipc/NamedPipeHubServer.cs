@@ -115,6 +115,9 @@ public sealed class NamedPipeHubServer : IDisposable
         }
     }
 
+    internal static bool Accepts(UiRequest request, Guid token) =>
+        request.Token == token && (request.Command == null || !Frames.IsLocalOnlyCommand(request.Command.GetType()));
+
     private async Task ExchangeAsync(NamedPipeServerStream pipe, PipeRole role, CancellationToken token)
     {
         var welcome = new Welcome(role, Guid.NewGuid());
@@ -126,7 +129,7 @@ public sealed class NamedPipeHubServer : IDisposable
             if (role == PipeRole.UI)
             {
                 var request = await Frames.ReadAsync<UiRequest>(pipe, timeout.Token).ConfigureAwait(false);
-                if (request.Token != welcome.Token || request.Command is PrepareHardwareReport) return;
+                if (!Accepts(request, welcome.Token)) return;
                 if (consoleActive?.Invoke() == false) { Revoke(); return; }
                 token.ThrowIfCancellationRequested();
                 if (request.Command is null)

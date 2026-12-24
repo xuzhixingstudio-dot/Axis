@@ -80,6 +80,7 @@ public partial class App : Application
         var firmware = mode.Desk() == null ? null : FirmwareUpdateCoordinator.TryCreate(client,
             HardwareInventory.Identify, FirmwareTools.Create(mode == LaunchMode.Mock), simulate: mode == LaunchMode.Mock);
         nint hwnd = 0;
+        IUpdateChecker? checker = null;
         IBoardSetup? setup = null;
         IDeviceAssetActions? images = null;
         IProtocolPackImporter? importer = null;
@@ -87,6 +88,7 @@ public partial class App : Application
         {
             IBoardBenefitSource? benefits = null;
             Func<DaemonServiceState>? service = null;
+            AddUpdateChecker(MainWindow.LoadAutoCheckUpdates(), ref checker);
             AddBoardBenefits(ref benefits);
             AddBoardSetup(benefits, ref setup, ref service);
             client.ReadServiceState = service;
@@ -94,7 +96,7 @@ public partial class App : Application
             AddPackImporter(() => hwnd, ref importer);
         }
         var window = main = new MainWindow(client, mode.Desk(), client.Mismatch, ToggleBattery, firmware,
-            setup, images, importer);
+            setup, images, importer, checker);
         hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
         HardwareLease? lease = null;
         client.Busy = () => window.Busy;

@@ -1,0 +1,11 @@
+PackageIdentifier: XuzhixingStudio.Axis
+PackageVersion: __VERSION__
+PackageLocale: zh-CN
+Publisher: Xuzhixing Studio
+PackageName: 执一 (Axis)
+PackageUrl: https://github.com/xuzhixingstudio-dot/Axis
+License: GPL-3.0-or-later
+LicenseUrl: https://github.com/xuzhixingstudio-dot/Axis/blob/main/LICENSE
+ShortDescription: 在 Windows 11 上管理桌面外设、显示器和硬件传感器。
+ManifestType: locale
+ManifestVersion: 1.9.0

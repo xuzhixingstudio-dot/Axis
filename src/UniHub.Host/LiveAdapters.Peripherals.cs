@@ -22,7 +22,7 @@ internal static partial class LiveAdapters
         source = new PeripheralSource();
 }
 
-internal sealed class PeripheralSource : IGuardedPeripheralSource
+internal sealed partial class PeripheralSource : IGuardedPeripheralSource
 {
     private Func<string, string, bool> admitted = (_, _) => false;
     private Func<CancellationToken> currentPoll = () => default;
@@ -51,6 +51,20 @@ internal sealed class PeripheralSource : IGuardedPeripheralSource
     // LiveReadOnlyHubClient serializes calls and coalesces slow polls. No work
     // escapes Read, including on a timeout. Defer active discovery past startup.
     public ImmutableArray<Device> Read()
+    {
+#if HIDPP_PROBE
+        lock (sourceGate)
+        {
+            collecting.Clear();
+            try { return ScanPeripherals(); }
+            finally { targets = collecting.ToImmutableDictionary(); }
+        }
+#else
+        return ScanPeripherals();
+#endif
+    }
+
+    private ImmutableArray<Device> ScanPeripherals()
     {
         var token = currentPoll();
         token.ThrowIfCancellationRequested();
@@ -116,9 +130,26 @@ internal sealed class PeripheralSource : IGuardedPeripheralSource
         string id = c.Vendor + "/" + c.Key;
         var gate = new DesktopSession.PeripheralGate(c.Vendor,
             target => !token.IsCancellationRequested && admitted(c.Vendor, id) && admitted(c.Vendor, target) && SessionAgent.LocalSession.Unlocked(),
-            () => c.Ports.All(p => Arrival(p.Path) == p.Arrival), DesktopSession.DetectConflicts);
+            () => c.Ports.All(p => Arrival(p.Path) == p.Arrival), () => DetectConflicts(c.Vendor));
         Device[] Metadata()
         {
+#if HIDPP_PROBE
+            if (c.Vendor == "logitech" && gate.Warning != null)
+            {
+                var paused = targets.Values.Where(t => t.Candidate.Key == c.Key &&
+                    t.Candidate.Ports.SequenceEqual(c.Ports)).ToArray();
+                if (paused.Length > 0)
+                {
+                    foreach (var target in paused)
+                        collecting[target.Reading.DeviceId] = target with { Reading = target.Reading with { Conflict = true } };
+                    return [.. paused.Select(t => t.Card with
+                    {
+                        Details = [gate.Warning], Capabilities = ImmutableDictionary<CapabilityId, Slot>.Empty
+                            .Add(c.Summary.Id, new(c.Summary, Access.Read))
+                    })];
+                }
+            }
+#endif
             // A receiver alone does not identify the category of its paired
             // devices. In that case leave identification to ProtocolDiagnostics.
             if (gate.Warning is not { } warning || c.Category is not { } category) return [];
@@ -153,9 +184,11 @@ internal sealed class PeripheralSource : IGuardedPeripheralSource
                         int dpi = s.Sensors[0].Current;
                         slots.Add(CapabilityId.Dpi, new(new Dpi([dpi], 0, new(dpi, dpi, 1)), Access.Read));
                     }
-                    return new Device(id + "/" + s.DeviceIndex, c.Vendor, s.Category!.Value, "HID++ · 只读",
+                    var card = new Device(id + "/" + s.DeviceIndex, c.Vendor, s.Category!.Value, "HID++ · 只读",
                         name, slots.ToImmutable()) { PhysicalGroupKey = c.Key, FriendlyName = name,
                             Details = [$"HID++ {s.Protocol} · {Hidpp.Probe.Classify(c.Ports[0].Endpoint.Pid)}"] };
+                    Observe(c, receiver, card, s);
+                    return card;
                 })];
             }
 #endif
@@ -184,6 +217,16 @@ internal sealed class PeripheralSource : IGuardedPeripheralSource
             return Metadata();
         }
         return [];
+    }
+
+    private static ImmutableArray<Conflict> DetectConflicts(string vendor)
+    {
+        var found = DesktopSession.DetectConflicts();
+#if HIDPP_PROBE
+        if (vendor == "logitech" && !found.Any(x => x.VendorKey == vendor) && MemoryManagerActive())
+            return found.Add(new("OMM", vendor, "罗技软件正在管理设备，已暂停查询"));
+#endif
+        return found;
     }
 
     // Replugging the same device into the same port can reuse both the path and
