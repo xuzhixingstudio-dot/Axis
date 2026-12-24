@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "standard-display-ddc",
+  "license": "MIT",
+  "verifiedOnHardware": true,
+  "forbiddenOpcodes": ["firmware", "bootloader", "flash", "ota", "bios", "vbios"],
+  "rules": [
+    {
+      "protocolFamily": "mccs",
+      "model": "INZONE M10S OLED",
+      "displayEdid": "SNY0838",
+      "vcpCodes": ["10", "12", "14", "16", "18", "1A", "60", "62", "D6", "DC"],
+      "permission": "controlled-write",
+      "capabilities": ["displayDdc"],
+      "defaultColorway": "black",
+      "colorways": [
+        { "key": "black", "label": "黑", "labelEn": "Black", "swatch": "#1F1F1F" }
+      ]
+    },
+    {
+      "protocolFamily": "mccs",
+      "vcpCodes": ["10", "12"],
+      "permission": "read",
+      "capabilities": ["displayDdc"]
+    }
+  ]
+}

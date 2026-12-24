@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../UniHub.Shared/UniHub.Shared.csproj" />
+    <ProjectReference Include="../../UniHub.Transport/UniHub.Transport.csproj" />
+    <InternalsVisibleTo Include="UniHub.Tier2.Tests" />
+    <InternalsVisibleTo Include="UniHub.Daemon" />
+    <InternalsVisibleTo Include="UniHub.Adapter.Peripherals.Tests" />
+    <None Update="manifest.json;fixtures/*.json" CopyToOutputDirectory="PreserveNewest"
+          TargetPath="$(AssemblyName)/%(Identity)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../PawnIoTrust.cs" Link="PawnIoTrust.cs" />
+  </ItemGroup>
+</Project>

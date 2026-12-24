@@ -1,0 +1,140 @@
+{
+  "board": "MS-7E48",
+  "chip": "D592",
+  "channel": "CPU Fan",
+  "targetPercent": 78,
+  "dutyScale": 255,
+  "log": [
+    {
+      "step": "Smart Fan",
+      "time": "2026-12-21T02:23:18.7435275-05:00",
+      "elapsedMs": 0,
+      "temp": 65,
+      "rpm": 2112,
+      "pumpRpm": 3217,
+      "duty": 171,
+      "mode": 0,
+      "command": 153,
+      "phase": 100
+    },
+    {
+      "step": "manual",
+      "time": "2026-12-21T02:23:20.8733152-05:00",
+      "elapsedMs": 2124,
+      "temp": 63,
+      "rpm": 2281,
+      "pumpRpm": 3217,
+      "duty": 199,
+      "mode": 1,
+      "command": 199,
+      "phase": 96
+    },
+    {
+      "step": "no Refresh, independent watchdog",
+      "time": "2026-12-21T02:23:22.2485539-05:00",
+      "elapsedMs": 3499,
+      "temp": 62,
+      "rpm": 2400,
+      "pumpRpm": 3208,
+      "duty": 199,
+      "mode": 0,
+      "command": 199,
+      "phase": 96
+    },
+    {
+      "step": "explicit cleanup",
+      "time": "2026-12-21T02:23:22.3111313-05:00",
+      "elapsedMs": 3562,
+      "temp": 62,
+      "rpm": 2400,
+      "pumpRpm": 3208,
+      "duty": 199,
+      "mode": 0,
+      "command": 199,
+      "phase": 96
+    },
+    {
+      "step": "Smart Fan settling",
+      "time": "2026-12-21T02:23:23.8555308-05:00",
+      "elapsedMs": 5106,
+      "temp": 62,
+      "rpm": 2434,
+      "pumpRpm": 3208,
+      "duty": 194,
+      "mode": 0,
+      "command": 199,
+      "phase": 96
+    },
+    {
+      "step": "Smart Fan settling",
+      "time": "2026-12-21T02:23:24.9643224-05:00",
+      "elapsedMs": 6215,
+      "temp": 63,
+      "rpm": 2448,
+      "pumpRpm": 3208,
+      "duty": 188,
+      "mode": 0,
+      "command": 199,
+      "phase": 100
+    },
+    {
+      "step": "Smart Fan settling",
+      "time": "2026-12-21T02:23:26.0314919-05:00",
+      "elapsedMs": 7282,
+      "temp": 63,
+      "rpm": 2434,
+      "pumpRpm": 3208,
+      "duty": 184,
+      "mode": 0,
+      "command": 199,
+      "phase": 96
+    },
+    {
+      "step": "Smart Fan settling",
+      "time": "2026-12-21T02:23:27.1336774-05:00",
+      "elapsedMs": 8385,
+      "temp": 70,
+      "rpm": 2409,
+      "pumpRpm": 3217,
+      "duty": 181,
+      "mode": 0,
+      "command": 199,
+      "phase": 100
+    },
+    {
+      "step": "Smart Fan settling",
+      "time": "2026-12-21T02:23:28.5994642-05:00",
+      "elapsedMs": 9850,
+      "temp": 69,
+      "rpm": 2385,
+      "pumpRpm": 3208,
+      "duty": 187,
+      "mode": 0,
+      "command": 199,
+      "phase": 100
+    },
+    {
+      "step": "Smart Fan settling",
+      "time": "2026-12-21T02:23:29.6676058-05:00",
+      "elapsedMs": 10918,
+      "temp": 69,
+      "rpm": 2371,
+      "pumpRpm": 3208,
+      "duty": 192,
+      "mode": 0,
+      "command": 199,
+      "phase": 96
+    },
+    {
+      "step": "later independent Smart Fan check",
+      "time": "2026-12-21T02:23:49.3004617-05:00",
+      "temp": 66,
+      "rpm": 2065,
+      "pumpRpm": 3208,
+      "duty": 162,
+      "mode": 0,
+      "command": 199,
+      "phase": 96
+    }
+  ]
+}

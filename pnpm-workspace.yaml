@@ -1,0 +1,7 @@
+packages:
+  - "shared"
+  - "ui/web"
+
+allowBuilds:
+  esbuild: true
+  "@tailwindcss/oxide": true

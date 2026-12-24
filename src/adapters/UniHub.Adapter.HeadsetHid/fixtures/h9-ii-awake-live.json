@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-23",
+  "device": "054C:0FA8 MI_05 FF04",
+  "format": "GET payload hex, excluding framing, checksums and transport padding. No serials or device paths.",
+  "notes": [
+    "H + GET command. SET notification 20, independent GET 10.",
+    "Mix 41 echoed but stayed 40. One verified step is 40 to 50. Timer SET 81 echoed 1E1E, status 08 returned the previous minutes twice before both bytes changed. Same delay on restore."
+  ],
+  "baseline": {
+    "H01": "01",
+    "H04": "004D",
+    "H41": "0214FF00",
+    "H23": "04FF",
+    "H22": "28",
+    "H08": "000100FF020F0FFF0201FF00"
+  },
+  "roundTrips": [
+    {
+      "query": "H41",
+      "before": "0214FF00",
+      "targetRead": "0114FF00",
+      "restored": "0214FF00"
+    },
+    {
+      "query": "H23",
+      "before": "04FF",
+      "targetRead": "03FF",
+      "restored": "04FF"
+    },
+    {
+      "query": "H22",
+      "before": "28",
+      "targetRead": "32",
+      "restored": "28"
+    },
+    {
+      "query": "H08",
+      "before": "000100FF020F0FFF0201FF00",
+      "targetRead": "000100FF021E1EFF0201FF00",
+      "restored": "000100FF020F0FFF0201FF00"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../UniHub.Shared/UniHub.Shared.csproj" />
+    <InternalsVisibleTo Include="UniHub.Adapter.LogitechHidpp.Tests" />
+    <None Update="manifest.json" CopyToOutputDirectory="PreserveNewest" TargetPath="$(AssemblyName)/manifest.json" />
+  </ItemGroup>
+</Project>

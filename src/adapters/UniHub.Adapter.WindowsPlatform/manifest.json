@@ -1,0 +1,13 @@
+{
+  "id": "UniHub.Adapter.WindowsPlatform",
+  "version": "1.0.0",
+  "platform": "windows",
+  "probe": "UniHub.Adapter.WindowsPlatform.Probe",
+  "driver": "UniHub.Adapter.WindowsPlatform.Driver",
+  "capabilities": [
+    "PowerPlan",
+    "PlatformNetwork"
+  ],
+  "access": "Read",
+  "wakeOnLan": "packet-only"
+}

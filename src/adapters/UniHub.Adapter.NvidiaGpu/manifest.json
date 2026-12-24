@@ -1,0 +1,13 @@
+{
+  "id": "UniHub.Adapter.NvidiaGpu",
+  "version": "1.0.0",
+  "entryPoint": "UniHub.Adapter.NvidiaGpu.Driver",
+  "category": "Gpu",
+  "platform": "windows",
+  "capabilities": [
+    {
+      "id": "Telemetry",
+      "access": "Read"
+    }
+  ]
+}

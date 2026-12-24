@@ -1,0 +1,15 @@
+{
+  "id": "UniHub.Adapter.LiveScreenGuard",
+  "tier": 2,
+  "access": "Read",
+  "writeLocked": true,
+  "devices": [
+    { "usb": "1A2C:151D", "model": "TCOMAS LX800", "fps": 15 },
+    { "usb": "0DB0:84DF", "model": "MSI Dynamic Dashboard III", "fps": 2 },
+    { "usb": "2207:0019", "model": "Ulanzi", "access": "Read" }
+  ],
+  "blocked": ["18D1:D002", "0451:ACE1", "3679:0001"],
+  "format": "UniHub in-memory RGB24 preview only",
+  "queueDepth": 2,
+  "maxBufferedBytes": 33554432
+}

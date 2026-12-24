@@ -1,0 +1,13 @@
+{
+  "id": "UniHub.Adapter.OpenRgbBridge",
+  "tier": 2,
+  "access": "Read",
+  "writeLocked": true,
+  "native": { "id": "0DB0:0076", "board": "MS-7E48", "featureId": "0x50", "logicalBytes": 290, "bufferBytes": 761, "manualOnly": true, "persist": false },
+  "memory": { "daemonOnly": true, "module": "SmbusPIIX4.bin", "sha256": "91F9B4B1C39E3D399CE48477A89D8F6BD3E58A2241064A4DAEC3A1513DFF56E5", "signature": "AUDA0-E6K5-0101", "addresses": ["70","71","72","73"], "persist": false },
+  "endpoint": "127.0.0.1:6742",
+  "queries": ["REQUEST_CONTROLLER_COUNT", "REQUEST_PROTOCOL_VERSION", "REQUEST_CONTROLLER_DATA"],
+  "manual": ["SetCustomMode", "UpdateLeds", "UpdateMode"],
+  "verification": "SDK v3 controller mode and colors, no physical LED feedback",
+  "notice": "断开 TCP 不会释放 OpenRGB 自身句柄"
+}

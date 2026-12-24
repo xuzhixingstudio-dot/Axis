@@ -1,0 +1,13 @@
+<Project>
+  <!-- Use the same compiled probes for Host and its linked protocol diagnostics tests. -->
+  <PropertyGroup>
+    <_HidppProject>$(MSBuildThisFileDirectory)../adapters/UniHub.Adapter.LogitechHidpp/UniHub.Adapter.LogitechHidpp.csproj</_HidppProject>
+    <_ViaProject>$(MSBuildThisFileDirectory)../adapters/UniHub.Adapter.QmkVia/UniHub.Adapter.QmkVia.csproj</_ViaProject>
+    <DefineConstants Condition="Exists('$(_HidppProject)')">$(DefineConstants);HIDPP_PROBE</DefineConstants>
+    <DefineConstants Condition="Exists('$(_ViaProject)')">$(DefineConstants);VIA_PROBE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(_HidppProject)" Condition="Exists('$(_HidppProject)')" />
+    <ProjectReference Include="$(_ViaProject)" Condition="Exists('$(_ViaProject)')" />
+  </ItemGroup>
+</Project>

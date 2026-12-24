@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**</DefaultItemExcludes>
+    <DefineConstants>$(DefineConstants);INVENTORY_HID</DefineConstants>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <OutputType>WinExe</OutputType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../../assets/brand/axis.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="../../assets/brand/*.ico;../../assets/brand/*.svg" LinkBase="assets/brand"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Compile Include="../WindowsHidMetadata.cs" />
+    <Compile Include="../UniHub.SessionAgent/SceneRuleStore.cs" />
+    <Compile Include="../UniHub.SessionAgent/LocalSession.cs" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.LiveScreenGuard/UniHub.Adapter.LiveScreenGuard.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.GamepadHid/UniHub.Adapter.GamepadHid.csproj" />
+    <ProjectReference Include="../UniHub.Core/UniHub.Core.csproj" />
+    <Content Include="../../protocols/firmware/catalog.json" Link="protocols/firmware/catalog.json"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../protocols/packs/*.json" LinkBase="protocols/packs"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../protocols/schema/device-pack.schema.json" LinkBase="protocols/schema"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.MagneticKeyboard/UniHub.Adapter.MagneticKeyboard.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.WebOsTv/UniHub.Adapter.WebOsTv.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.OpenRgbBridge/UniHub.Adapter.OpenRgbBridge.csproj" />
+    <!-- WinUI metadata ships with a browser dependency. Do not import or deploy its assets. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3719.77" ExcludeAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <ProjectReference Include="../UniHub.Shared/UniHub.Shared.csproj" />
+    <ProjectReference Include="../UniHub.UI/UniHub.UI.csproj" />
+    <ProjectReference Include="../UniHub.MockSandbox/UniHub.MockSandbox.csproj" />
+    <ProjectReference Include="../UniHub.Ipc/UniHub.Ipc.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.NvidiaGpu/UniHub.Adapter.NvidiaGpu.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.PlatformSensors/UniHub.Adapter.PlatformSensors.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.WindowsAudio/UniHub.Adapter.WindowsAudio.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.WindowsDisplay/UniHub.Adapter.WindowsDisplay.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.WindowsPlatform/UniHub.Adapter.WindowsPlatform.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.PointerHid/UniHub.Adapter.PointerHid.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.HeadsetHid/UniHub.Adapter.HeadsetHid.csproj" />
+  </ItemGroup>
+  <Import Project="OptionalHid.props" />
+  <ItemGroup>
+    <ProjectReference Include="../adapters/UniHub.Adapter.BoardRgbVendors/UniHub.Adapter.BoardRgbVendors.csproj"
+                      Condition="Exists('../adapters/UniHub.Adapter.BoardRgbVendors/UniHub.Adapter.BoardRgbVendors.csproj')" />
+  </ItemGroup>
+</Project>

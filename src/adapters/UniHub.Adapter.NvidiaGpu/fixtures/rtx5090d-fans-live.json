@@ -1,0 +1,306 @@
+{
+  "before": {
+    "Name": "NVIDIA GeForce RTX 5090 D",
+    "Vbios": null,
+    "TemperatureC": 38,
+    "InstantMilliwatts": 32630,
+    "LimitMilliwatts": 600000,
+    "MinMilliwatts": 400000,
+    "MaxMilliwatts": 600000,
+    "GraphicsMHz": 300,
+    "UsedBytes": 2975178752,
+    "TotalBytes": 34190917632,
+    "FanPercent": 0,
+    "FanRpm": 0,
+    "Generation": 2,
+    "Width": 8,
+    "MaxGeneration": 5,
+    "MaxWidth": 16,
+    "Error": null,
+    "Fan2": 0,
+    "Fan3": 0,
+    "DefaultMilliwatts": 600000,
+    "MemoryMHz": 810,
+    "Policy1": "Automatic",
+    "Policy2": "Automatic",
+    "Policy3": "Automatic"
+  },
+  "initial": {
+    "Power": {
+      "Milliwatts": 600000,
+      "Min": 400000,
+      "Max": 600000,
+      "Default": 600000
+    },
+    "Fans": [
+      {
+        "Percent": 0,
+        "Policy": "Automatic"
+      },
+      {
+        "Percent": 0,
+        "Policy": "Automatic"
+      },
+      {
+        "Percent": 0,
+        "Policy": "Automatic"
+      }
+    ],
+    "Acoustic": null
+  },
+  "method": "Real NVML, 35% per fan. Periodic timer suppressed by test TimeProvider. One-shot watchdog and elapsed time use the system clock. Fan 2 waits for timeout before explicit cleanup.",
+  "log": [
+    {
+      "step": "baseline",
+      "time": "2026-12-21T02:22:41.4142654-05:00",
+      "elapsedMs": 0,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        0,
+        0,
+        0
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "before fan 0",
+      "time": "2026-12-21T02:22:41.4496398-05:00",
+      "elapsedMs": 0,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        0,
+        0,
+        0
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "fan 0 target 35%",
+      "time": "2026-12-21T02:22:43.4617367-05:00",
+      "elapsedMs": 2012,
+      "status": "Success",
+      "policy": [
+        "Manual",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        699,
+        0,
+        0
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "explicit release verified",
+      "time": "2026-12-21T02:22:43.4646297-05:00",
+      "elapsedMs": 2014,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        699,
+        0,
+        0
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "coast",
+      "time": "2026-12-21T02:22:44.4755365-05:00",
+      "elapsedMs": 3025,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        0,
+        0,
+        0
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "before fan 1",
+      "time": "2026-12-21T02:22:44.476513-05:00",
+      "elapsedMs": 3026,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        0,
+        0,
+        0
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "fan 1 target 35%",
+      "time": "2026-12-21T02:22:46.4851439-05:00",
+      "elapsedMs": 2008,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Manual",
+        "Automatic"
+      ],
+      "rpm": [
+        0,
+        678,
+        0
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "explicit release verified",
+      "time": "2026-12-21T02:22:46.4866474-05:00",
+      "elapsedMs": 2010,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        0,
+        678,
+        0
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "coast",
+      "time": "2026-12-21T02:22:47.5015148-05:00",
+      "elapsedMs": 3025,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        0,
+        0,
+        0
+      ],
+      "TemperatureC": 39,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "before fan 2",
+      "time": "2026-12-21T02:22:47.5023623-05:00",
+      "elapsedMs": 3025,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        0,
+        0,
+        0
+      ],
+      "TemperatureC": 39,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "fan 2 target 35%",
+      "time": "2026-12-21T02:22:49.509267-05:00",
+      "elapsedMs": 2006,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Manual"
+      ],
+      "rpm": [
+        0,
+        0,
+        668
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "periodic sample suppressed, independent deadline",
+      "time": "2026-12-21T02:22:50.5624709-05:00",
+      "elapsedMs": 3060,
+      "status": "SensorTimeout",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        0,
+        0,
+        983
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "explicit release verified",
+      "time": "2026-12-21T02:22:50.563307-05:00",
+      "elapsedMs": 3060,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        0,
+        0,
+        983
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    },
+    {
+      "step": "coast",
+      "time": "2026-12-21T02:22:51.5688903-05:00",
+      "elapsedMs": 4066,
+      "status": "Success",
+      "policy": [
+        "Automatic",
+        "Automatic",
+        "Automatic"
+      ],
+      "rpm": [
+        0,
+        0,
+        0
+      ],
+      "TemperatureC": 38,
+      "LimitMilliwatts": 600000
+    }
+  ]
+}

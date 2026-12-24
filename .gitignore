@@ -1,0 +1,26 @@
+.DS_Store
+Thumbs.db
+
+# 大文件夹不进 Git
+originals/
+exports/
+temp/
+
+# Dependencies & Build outputs
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.log
+.env.local
+TestResults/
+
+.claude/
+src/.claude/
+src/adapters/.claude/

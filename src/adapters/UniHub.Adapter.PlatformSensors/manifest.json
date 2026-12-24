@@ -1,0 +1,17 @@
+{
+  "id": "UniHub.Adapter.PlatformSensors",
+  "version": "1.0.0",
+  "entryPoint": "UniHub.Adapter.PlatformSensors.Driver",
+  "category": "System",
+  "platform": "windows",
+  "readOnlySensors": [
+    { "model": "Nuvoton NCT6791D–NCT6799D (6791/2/3/5/6/7/8/9)", "verifiedOnHardware": false },
+    { "model": "ITE Super I/O IT8665E, IT8686E, IT8688E, IT8689E, IT8696E, IT8792E", "verifiedOnHardware": false }
+  ],
+  "capabilities": [
+    {
+      "id": "Telemetry",
+      "access": "Read"
+    }
+  ]
+}

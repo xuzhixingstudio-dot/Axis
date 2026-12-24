@@ -1,0 +1,45 @@
+name: Axis CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      DOTNET_INSTALL_DIR: C:\dotnet
+      NUGET_PACKAGES: ${{ github.workspace }}\temp\packages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - name: Web reference and dependency boundaries
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($gate in 'typecheck','check:deps','test','build') {
+            pnpm run $gate
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Protocol schema and prohibited devices
+        run: ./scripts/validate-protocols.ps1
+      - name: Check supported devices matrix
+        run: pwsh -NoProfile -File scripts/generate-supported-devices.ps1 -Check
+      - name: Release build
+        run: dotnet build UniHub.sln -c Release -p:ShouldUnsetParentConfigurationAndPlatform=false
+      - name: All tests as a standard user
+        run: ./scripts/ci-standard-user.ps1
+      - name: Axis portable publish and installer preflight
+        run: |
+          ./scripts/publish-portable.ps1 -OutputDirectory temp/portable
+          ./scripts/build-installer.ps1 -ValidateOnly temp/portable

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../protocols/pawnio/*" CopyToOutputDirectory="PreserveNewest" TargetPath="%(Filename)%(Extension)" />
+    <Compile Include="../UniHub.Host/HardwareReads.cs" Link="HardwareReads.cs" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
+    <InternalsVisibleTo Include="UniHub.Ipc.Tests" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.OpenRgbBridge/UniHub.Adapter.OpenRgbBridge.csproj" />
+    <ProjectReference Include="../UniHub.Shared/UniHub.Shared.csproj" />
+    <ProjectReference Include="../UniHub.Core/UniHub.Core.csproj" />
+    <ProjectReference Include="../UniHub.Ipc/UniHub.Ipc.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.PlatformSensors/UniHub.Adapter.PlatformSensors.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.NvidiaGpu/UniHub.Adapter.NvidiaGpu.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.PointerHid/UniHub.Adapter.PointerHid.csproj" />
+    <ProjectReference Include="../adapters/UniHub.Adapter.HeadsetHid/UniHub.Adapter.HeadsetHid.csproj" />
+  </ItemGroup>
+</Project>

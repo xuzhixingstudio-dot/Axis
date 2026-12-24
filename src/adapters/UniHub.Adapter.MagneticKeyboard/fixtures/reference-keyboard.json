@@ -1,0 +1,202 @@
+[
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 0,
+    "Page": 1,
+    "Usage": 6,
+    "InputBytes": 9,
+    "OutputBytes": 2,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 7293,
+    "Interface": 0,
+    "Page": 1,
+    "Usage": 6,
+    "InputBytes": 9,
+    "OutputBytes": 2,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 0,
+    "Page": 1,
+    "Usage": 6,
+    "InputBytes": 20,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 7293,
+    "Interface": 0,
+    "Page": 1,
+    "Usage": 6,
+    "InputBytes": 20,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 7293,
+    "Interface": 1,
+    "Page": 65280,
+    "Usage": 1,
+    "InputBytes": 65,
+    "OutputBytes": 65,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 7293,
+    "Interface": 2,
+    "Page": 12,
+    "Usage": 1,
+    "InputBytes": 4,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 7293,
+    "Interface": 2,
+    "Page": 1,
+    "Usage": 128,
+    "InputBytes": 2,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 7293,
+    "Interface": 2,
+    "Page": 65472,
+    "Usage": 1,
+    "InputBytes": 21,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 3,
+    "Page": 12,
+    "Usage": 1,
+    "InputBytes": 4,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 7293,
+    "Interface": 3,
+    "Page": 1,
+    "Usage": 6,
+    "InputBytes": 20,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 7293,
+    "Interface": 2,
+    "Page": 1,
+    "Usage": 2,
+    "InputBytes": 5,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 3,
+    "Page": 1,
+    "Usage": 128,
+    "InputBytes": 2,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 4,
+    "Page": 89,
+    "Usage": 1,
+    "InputBytes": 0,
+    "OutputBytes": 0,
+    "FeatureBytes": 51
+  },
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 2,
+    "Page": 65282,
+    "Usage": 1,
+    "InputBytes": 64,
+    "OutputBytes": 64,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 3,
+    "Page": 65474,
+    "Usage": 1,
+    "InputBytes": 21,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 2,
+    "Page": 65280,
+    "Usage": 1,
+    "InputBytes": 64,
+    "OutputBytes": 64,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 3,
+    "Page": 65472,
+    "Usage": 1,
+    "InputBytes": 21,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 2,
+    "Page": 65281,
+    "Usage": 1,
+    "InputBytes": 64,
+    "OutputBytes": 64,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 3,
+    "Page": 65473,
+    "Usage": 1,
+    "InputBytes": 21,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  },
+  {
+    "Vid": 2821,
+    "Pid": 6862,
+    "Interface": 1,
+    "Page": 1,
+    "Usage": 2,
+    "InputBytes": 12,
+    "OutputBytes": 0,
+    "FeatureBytes": 0
+  }
+]

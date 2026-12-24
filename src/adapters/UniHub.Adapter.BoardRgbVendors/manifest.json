@@ -1,0 +1,88 @@
+{
+  "id": "UniHub.Adapter.BoardRgbVendors",
+  "version": 1,
+  "vendor": "Gigabyte & ASUS",
+  "category": "System",
+  "probe": "UniHub.Adapter.BoardRgbVendors.Probe",
+  "access": "Read",
+  "hardwareReportsEnabled": true,
+  "writeLocked": true,
+  "ids": [
+    "048D:5702",
+    "048D:8297",
+    "0B05:18F3",
+    "0B05:1939",
+    "0B05:19AF",
+    "0B05:1AA6",
+    "0B05:1BED"
+  ],
+  "capabilities": [
+    "rgb"
+  ],
+  "integrity": {
+    "algorithm": "SHA-256",
+    "source": "host-signed catalog",
+    "requiredBeforeLoad": true
+  },
+  "tier": 2,
+  "verifiedOnHardware": false,
+  "metadataOnly": [
+    "048D:5701",
+    "0B05:1A52",
+    "0B05:1B11",
+    "0B05:1B8C"
+  ],
+  "conditionalWrites": {
+    "requiresHostAuthorization": true,
+    "requiresFreshReadback": true,
+    "requiresRestorableBaseline": true
+  },
+  "fixtures": [
+    {
+      "path": "fixtures/sample.json",
+      "sha256": "6a512f3a121a75a8a911bc2112f88fd7095ddcdeb10795d7c474825aa91720a5"
+    }
+  ],
+  "protocols": [
+    {
+      "vendor": "048D",
+      "driver": "UniHub.Adapter.BoardRgbVendors.GigabyteRgbFusion2Driver",
+      "usagePage": "FF89",
+      "usage": "00CC",
+      "reportId": "CC",
+      "featureBytes": 64,
+      "queries": [
+        "60"
+      ],
+      "writes": [
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26",
+        "27",
+        "28"
+      ]
+    },
+    {
+      "vendor": "0B05",
+      "driver": "UniHub.Adapter.BoardRgbVendors.AsusAuraUsbDriver",
+      "usagePage": "FF00-FFFF",
+      "collection19AF": "FF72:00A1",
+      "reportId": "EC",
+      "inputBytes": 65,
+      "outputBytes": 65,
+      "queries": [
+        "82",
+        "B0"
+      ],
+      "writes": [
+        "35",
+        "36",
+        "40"
+      ]
+    }
+  ]
+}

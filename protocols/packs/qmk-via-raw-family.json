@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "qmk-via-raw-family",
+  "license": "MIT",
+  "verifiedOnHardware": false,
+  "forbiddenOpcodes": ["firmware", "bootloader", "flash", "ota", "bios", "vbios"],
+  "rules": [
+    {
+      "protocolFamily": "via-raw",
+      "usagePage": "FF60",
+      "usage": "0061",
+      "reportLength": 33,
+      "permission": "read",
+      "capabilities": ["onboardRemap"]
+    }
+  ]
+}

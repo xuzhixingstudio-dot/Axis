@@ -1,0 +1,9 @@
+<Project>
+  <Import Project="../../Directory.Build.props" />
+  <!-- Additional offline test dependencies for Stream F3. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/adapters/UniHub.Adapter.MagneticKeyboard/UniHub.Adapter.MagneticKeyboard.csproj" />
+    <ProjectReference Include="../../src/adapters/UniHub.Adapter.OpenRgbBridge/UniHub.Adapter.OpenRgbBridge.csproj" />
+    <ProjectReference Include="../../src/adapters/UniHub.Adapter.WebOsTv/UniHub.Adapter.WebOsTv.csproj" />
+  </ItemGroup>
+</Project>

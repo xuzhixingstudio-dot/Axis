@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "sony-inzone-64b-family",
+  "license": "MIT",
+  "verifiedOnHardware": false,
+  "forbiddenOpcodes": ["firmware", "bootloader", "flash", "ota", "bios", "vbios"],
+  "rules": [
+    {
+      "protocolFamily": "hid-ff04-64",
+      "model": "INZONE H9 II",
+      "vid": "054C",
+      "usagePage": "FF04",
+      "usage": "0001",
+      "reportLength": 64,
+      "pid": "0FA8",
+      "interface": 5,
+      "permission": "read",
+      "capabilities": ["battery", "anc", "sidetone", "audioBalance", "powerManagement"],
+      "defaultColorway": "black",
+      "colorways": [
+        { "key": "black", "label": "黑", "labelEn": "Black", "swatch": "#1F1F1F" },
+        { "key": "white", "label": "白", "labelEn": "White", "swatch": "#F2F2F2" }
+      ]
+    },
+    {
+      "protocolFamily": "usb-audio",
+      "model": "INZONE H9 / H7",
+      "vid": "054C",
+      "pid": "0E53",
+      "permission": "read",
+      "capabilities": ["audioRouting"]
+    },
+    {
+      "protocolFamily": "usb-audio",
+      "model": "INZONE H5",
+      "vid": "054C",
+      "pid": "0EBF",
+      "permission": "read",
+      "capabilities": ["audioRouting"]
+    },
+    {
+      "protocolFamily": "hid-ff04-64",
+      "vid": "054C",
+      "usagePage": "FF04",
+      "usage": "0001",
+      "reportLength": 64,
+      "permission": "read",
+      "capabilities": ["battery"]
+    }
+  ]
+}

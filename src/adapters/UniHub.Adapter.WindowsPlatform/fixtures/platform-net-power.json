@@ -1,0 +1,82 @@
+{
+  "Power": {
+    "Id": "381b4222-f694-41f0-9685-ff5bb260df2e",
+    "Name": "平衡",
+    "Mode": 0,
+    "Guidance": "9950X3D 双 CCD 已使用推荐的「平衡」计划。"
+  },
+  "Links": [
+    {
+      "Name": "WLAN",
+      "Description": "Qualcomm FastConnect 7800 Wi-Fi 7 High Band Simultaneous (HBS) Network Adapter",
+      "Type": 71,
+      "Status": 1,
+      "Mbps": 1201,
+      "RatedMbps": null,
+      "Warning": null
+    },
+    {
+      "Name": "以太网 2",
+      "Description": "Realtek PCIe 5GbE Family Controller",
+      "Type": 6,
+      "Status": 1,
+      "Mbps": 2500,
+      "RatedMbps": 5000,
+      "Warning": "链路降速：2500 Mbps（标称 5000 Mbps）"
+    },
+    {
+      "Name": "以太网 3",
+      "Description": "Marvell AQtion 10Gbit Network Adapter",
+      "Type": 6,
+      "Status": 1,
+      "Mbps": 10000,
+      "RatedMbps": 10000,
+      "Warning": null
+    },
+    {
+      "Name": "以太网 4",
+      "Description": "Neumann MT 48",
+      "Type": 6,
+      "Status": 1,
+      "Mbps": 425,
+      "RatedMbps": null,
+      "Warning": null
+    },
+    {
+      "Name": "WLAN 2",
+      "Description": "Qualcomm FastConnect 7800 Wi-Fi 7 High Band Simultaneous (HBS) Network Adapter #2",
+      "Type": 71,
+      "Status": 2,
+      "Mbps": 0,
+      "RatedMbps": null,
+      "Warning": null
+    },
+    {
+      "Name": "WLAN 4",
+      "Description": "Qualcomm FastConnect 7800 Wi-Fi 7 High Band Simultaneous (HBS) Network Adapter #4",
+      "Type": 71,
+      "Status": 2,
+      "Mbps": 0,
+      "RatedMbps": null,
+      "Warning": null
+    },
+    {
+      "Name": "WLAN 5",
+      "Description": "Qualcomm FastConnect 7800 Wi-Fi 7 High Band Simultaneous (HBS) Network Adapter #5",
+      "Type": 71,
+      "Status": 2,
+      "Mbps": 0,
+      "RatedMbps": null,
+      "Warning": null
+    },
+    {
+      "Name": "蓝牙网络连接",
+      "Description": "Bluetooth Device (Personal Area Network)",
+      "Type": 6,
+      "Status": 2,
+      "Mbps": 0,
+      "RatedMbps": null,
+      "Warning": null
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "UniHub.Adapter.LogitechHidpp",
+  "version": 1,
+  "tier": 2,
+  "access": "Read",
+  "writeLocked": true,
+  "protocolFamily": "hidpp2",
+  "model": "Logitech HID++ 2.0",
+  "probe": "UniHub.Adapter.LogitechHidpp.Probe",
+  "driver": "UniHub.Adapter.LogitechHidpp.Driver",
+  "verifiedOnHardware": false,
+  "hardwareReportsEnabled": true,
+  "match": {
+    "vendor": "046D",
+    "usagePage": "FF00",
+    "reports": { "10": 7, "11": 20 },
+    "direct": "FF",
+    "receiverSlots": [1, 2, 3, 4, 5, 6],
+    "lightspeed": ["C547", "C54D", "C539", "C53F", "C541", "C545"],
+    "bolt": ["C548"],
+    "unifying": ["C52B", "C532"]
+  },
+  "capabilities": {
+    "battery": ["1004", "1000", "1001"],
+    "dpi": ["2201"],
+    "pollingRate": ["8061", "8060"]
+  },
+  "conditionalWrites": {
+    "requiresHostAuthorization": true,
+    "requiresFreshReadback": true,
+    "2201": { "set": 3, "get": 2 },
+    "8060": { "set": 2, "get": 1 },
+    "8061": { "set": 3, "get": 2 }
+  },
+  "fixtures": [{ "path": "fixtures/hidpp.json", "sha256": "45b3e54d6a9d87d67befc6b09d87c9ef384cd77bf7687d88b94be747333f336d" }]
+}

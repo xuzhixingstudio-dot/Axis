@@ -1,0 +1,6 @@
+{
+  "source": "synthetic, no device identifiers or credentials",
+  "power": {"type":"response","id":"q1","payload":{"returnValue":true,"state":"Active"}},
+  "input": {"type":"response","id":"q2","payload":{"returnValue":true,"appId":"com.webos.app.hdmi2"}},
+  "screenOff": {"type":"response","id":"q3","payload":{"returnValue":true,"state":"Screen Off"}}
+}

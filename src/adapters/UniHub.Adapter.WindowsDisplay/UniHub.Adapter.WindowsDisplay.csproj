@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="UniHub.Adapter.Session.Tests" />
+    <ProjectReference Include="../../UniHub.Shared/UniHub.Shared.csproj" />
+    <ProjectReference Include="../../UniHub.Transport/UniHub.Transport.csproj" />
+    <None Update="manifest.json" CopyToOutputDirectory="PreserveNewest" TargetPath="UniHub.Adapter.WindowsDisplay/manifest.json" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,17 @@
+{
+  "socdEnabled": true,
+  "profile": {
+    "trigger": {
+      "enabled": true,
+      "default": { "actuation": 1.5, "press": 0.2, "release": 0.15, "topDeadZone": 0.1, "bottomDeadZone": 0.1 },
+      "zones": {},
+      "keys": {
+        "W": { "actuation": 0.5, "press": 0.1, "release": 0.1, "topDeadZone": 0.05, "bottomDeadZone": 0.1 }
+      }
+    },
+    "bindings": [{ "layer": 1, "from": "A", "to": "B" }],
+    "lockWin": true,
+    "colors": { "Main": 16711680, "Arrows": 255 },
+    "brightness": 70
+  }
+}

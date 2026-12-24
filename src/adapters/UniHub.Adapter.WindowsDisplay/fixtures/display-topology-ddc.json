@@ -1,0 +1,76 @@
+{
+  "M10sCapabilities": "(prot(monitor)type(lcd)0x07cmds(01 02 03 07 0C E3 F3)vcp(02 04 05 08 10 12 14(05 08 0B 0C) 16 18 1A 52 60( 11 12 0F) AA(01 02) AC AE B2 B6 C6 C8 C9 D6(01 04 05) DC(00 02 03 05 ) DF FD)mccs_ver(2.1)mswhql(1))",
+  "VirtualAdapters": [
+    "GameViewer Virtual Display Adapter"
+  ],
+  "Displays": [
+    {
+      "Output": {
+        "Id": "screen-1",
+        "Model": "SDM27Q102*30",
+        "Source": "\\\\.\\DISPLAY1",
+        "Active": true,
+        "Virtual": false,
+        "Width": 2560,
+        "Height": 1440,
+        "X": 0,
+        "Y": 0,
+        "Hz": 479.989,
+        "HdrSupported": true,
+        "HdrEnabled": false,
+        "Primary": true
+      },
+      "Ddc": [
+        {
+          "Code": 16,
+          "Value": 100,
+          "Maximum": 100
+        },
+        {
+          "Code": 18,
+          "Value": 75,
+          "Maximum": 100
+        },
+        { "Code": 20, "Value": 11, "Maximum": 255 },
+        { "Code": 22, "Value": 100, "Maximum": 100 },
+        { "Code": 24, "Value": 100, "Maximum": 100 },
+        { "Code": 26, "Value": 100, "Maximum": 100 },
+        {
+          "Code": 96,
+          "Value": 15,
+          "Maximum": 255
+        },
+        {
+          "Code": 98,
+          "Value": 50,
+          "Maximum": 100
+        },
+        {
+          "Code": 214,
+          "Value": 1,
+          "Maximum": 255
+        },
+        { "Code": 220, "Value": 1, "Maximum": 255 },
+        { "Code": 253, "Value": 2, "Maximum": 4 }
+      ]
+    },
+    {
+      "Output": {
+        "Id": "screen-2",
+        "Model": "LG TV SSCR2",
+        "Source": "",
+        "Active": false,
+        "Virtual": false,
+        "Width": 0,
+        "Height": 0,
+        "X": 0,
+        "Y": 0,
+        "Hz": 0.0,
+        "HdrSupported": null,
+        "HdrEnabled": null,
+        "Primary": false
+      },
+      "Ddc": []
+    }
+  ]
+}

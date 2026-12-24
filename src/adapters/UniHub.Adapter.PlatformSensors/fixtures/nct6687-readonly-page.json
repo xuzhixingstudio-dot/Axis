@@ -1,0 +1,13 @@
+{
+  "source": "Synthetic NCT6687-R monitor page, not a Reference capture. Example thermistor routing only.",
+  "base": "0x100",
+  "thermistorChannel": 7,
+  "hexRows": [
+    "3E80210036802C00FFFFFFFFFFFF1E80",
+    "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "FFFFFFFF4A60FFFF4E2FFFFFFFFFFFFF",
+    "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "03840960FFFFFFFFFFFFFFFFFFFFFFFF",
+    "FFFFFFFFFFFF0000025802BC03200384"
+  ]
+}

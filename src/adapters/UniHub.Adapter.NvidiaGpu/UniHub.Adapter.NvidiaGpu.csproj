@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../UniHub.Shared/UniHub.Shared.csproj" />
+    <ProjectReference Include="../../UniHub.Transport/UniHub.Transport.csproj" />
+    <None Update="manifest.json" CopyToOutputDirectory="PreserveNewest" TargetPath="UniHub.Adapter.NvidiaGpu/manifest.json" />
+  </ItemGroup>
+</Project>

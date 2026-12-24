@@ -1,0 +1,39 @@
+{
+  "time": "2026-12-21T02:22:38.5700041-05:00",
+  "pci": "10DE:2B87",
+  "subsystem": "41881458",
+  "api": "NvAPI_I2CReadEx",
+  "port": 1,
+  "ddc": false,
+  "registerBytes": 0,
+  "requestedBytes": 4,
+  "replies": [
+    {
+      "Address": "0x47",
+      "Status": -1,
+      "Length": 4,
+      "Data": null
+    },
+    {
+      "Address": "0x62",
+      "Status": -1,
+      "Length": 4,
+      "Data": null
+    },
+    {
+      "Address": "0x63",
+      "Status": -1,
+      "Length": 4,
+      "Data": null
+    },
+    {
+      "Address": "0x71",
+      "Status": -1,
+      "Length": 4,
+      "Data": null
+    }
+  ],
+  "writeCount": 0,
+  "signatureConfirmed": false,
+  "reason": "OpenRGB Fusion 2 signature requires a preceding 8-byte command. Only raw reads authorized."
+}

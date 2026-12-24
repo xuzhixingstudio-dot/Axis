@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../UniHub.Shared/UniHub.Shared.csproj" />
+    <ProjectReference Include="../../UniHub.Transport/UniHub.Transport.csproj" />
+  </ItemGroup>
+</Project>

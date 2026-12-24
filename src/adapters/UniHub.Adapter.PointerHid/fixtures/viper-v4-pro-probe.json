@@ -1,0 +1,35 @@
+{
+  "host": "Reference",
+  "observedUtc": "2026-12-20T17:12:36Z",
+  "method": "SetupAPI present HID interfaces and parent IDs, HidD_GetPreparsedData + HidP_GetCaps",
+  "desiredAccess": 0,
+  "lengthsIncludeReportId": true,
+  "serialNumbers": "omitted",
+  "access": "Read",
+  "reportsExchanged": 0,
+  "endpoints": [
+    {
+      "id": "1532:00E6",
+      "interface": "MI_03",
+      "page": "0x000C",
+      "usage": "0x0001",
+      "inputBytes": 0,
+      "outputBytes": 0,
+      "featureBytes": 91,
+      "selected": true
+    },
+    {
+      "id": "1532:00E6",
+      "interface": "MI_04",
+      "page": "0xFF13",
+      "usage": "0x0001",
+      "inputBytes": 62,
+      "outputBytes": 62,
+      "featureBytes": 62,
+      "selected": true
+    }
+  ],
+  "receiverOnline": true,
+  "wiredOnline": false,
+  "wirelessState": "Unknown"
+}

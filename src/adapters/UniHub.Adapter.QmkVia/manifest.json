@@ -1,0 +1,20 @@
+{
+  "id": "UniHub.Adapter.QmkVia",
+  "version": 1,
+  "tier": 2,
+  "model": "QMK / VIA Raw HID v9–v12",
+  "access": "Read",
+  "writeLocked": true,
+  "verifiedOnHardware": false,
+  "probe": "UniHub.Adapter.QmkVia.Probe",
+  "driver": "UniHub.Adapter.QmkVia.Driver",
+  "protocolFamily": "via-raw",
+  "interfaces": [
+    { "usagePage": "FF60", "usage": "0061", "inputBytes": 33, "outputBytes": 33, "reportId": 0 }
+  ],
+  "versions": [9, 10, 11, 12],
+  "capabilities": ["onboardRemap", "staticBrightness", "rgb", "onboardMacros"],
+  "integrity": { "algorithm": "SHA-256", "authority": "host-signed-inventory" },
+  "forbiddenCommands": ["06", "09", "0A", "0B", "10", "13"],
+  "manual": "Trusted matching board definition, per-capability permission, confirmation and independent readback. No raw commands."
+}

@@ -1,0 +1,33 @@
+name: Axis Device fingerprint / 执一设备指纹
+description: Request support with a reviewed, minimal fingerprint / 用脱敏指纹申请适配
+title: "[Device] "
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Public model and connection / 公开型号与连接方式
+      placeholder: Model, USB / receiver / Bluetooth, Windows build, Axis version
+    validations:
+      required: true
+  - type: textarea
+    id: fingerprint
+    attributes:
+      label: One sanitized entry / 单条脱敏指纹
+      description: Export from Safety. Paste only the relevant entry, without paths, IDs unique to your unit, IP/MAC, raw EDID or captures.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Desired capability, observed behavior and public sources / 期望能力、实测与公开依据
+      description: Separate Mock, real reads, writes, readback and restoration. No firmware dumps.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy / 隐私
+      options:
+        - label: I reviewed the entry and removed identifying information. / 已检查并去除个人标识。
+          required: true

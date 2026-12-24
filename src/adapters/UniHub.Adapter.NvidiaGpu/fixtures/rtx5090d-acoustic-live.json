@@ -1,0 +1,31 @@
+{
+  "time": "2026-12-21T02:23:49.439468-05:00",
+  "api": "nvmlDeviceGetTemperatureThreshold",
+  "values": [
+    {
+      "threshold": "GPU_MAX",
+      "id": 3,
+      "status": 0,
+      "celsius": 90
+    },
+    {
+      "threshold": "ACOUSTIC_MIN",
+      "id": 4,
+      "status": 3,
+      "celsius": null
+    },
+    {
+      "threshold": "ACOUSTIC_CURR",
+      "id": 5,
+      "status": 3,
+      "celsius": null
+    },
+    {
+      "threshold": "ACOUSTIC_MAX",
+      "id": 6,
+      "status": 3,
+      "celsius": null
+    }
+  ],
+  "writeCount": 0
+}

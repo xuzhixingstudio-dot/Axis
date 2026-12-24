@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**</DefaultItemExcludes>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Win2D warns on libraries built without a RID. The native DLL is delivered by UniHub.Host, which is win-x64. -->
+    <Win2DWarnNoPlatform>false</Win2DWarnNoPlatform>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Control templates are data, loaded at run time. Nothing here needs the Windows XAML compiler. -->
+    <EmbeddedResource Include="Styles/Controls.style.xml" LogicalName="UniHub.UI.Styles.Controls" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- WinUI metadata ships with a browser dependency. Do not import or deploy its assets. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3719.77" ExcludeAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <!-- Draws the three precision instruments only: DPI ruler, curves and equalizer. -->
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
+    <ProjectReference Include="../UniHub.Shared/UniHub.Shared.csproj" />
+  </ItemGroup>
+</Project>

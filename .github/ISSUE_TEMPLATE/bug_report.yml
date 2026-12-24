@@ -1,0 +1,27 @@
+name: Axis Bug report / 执一故障
+description: Reproducible, non-sensitive defects / 非敏感故障
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: For security or privacy issues follow SECURITY.md privately. / 安全与隐私问题请按 SECURITY.md 私下报告。
+  - type: input
+    id: environment
+    attributes:
+      label: Axis version, Windows build, launch mode and hardware / 版本、系统、模式与硬件
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps, expected and actual behavior / 复现步骤、预期与实际结果
+      description: Mention service and agent status. Remove identifiers, screenshots with accounts and raw traces.
+    validations:
+      required: true
+  - type: textarea
+    id: recovery
+    attributes:
+      label: Hardware effects and recovery / 硬件影响与恢复
+      description: Include target, readback and restored values if available. Never repeat an unsafe operation.
+    validations:
+      required: true

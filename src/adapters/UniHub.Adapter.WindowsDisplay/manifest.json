@@ -1,0 +1,13 @@
+{
+  "id": "UniHub.Adapter.WindowsDisplay",
+  "version": "1.0.0",
+  "platform": "windows",
+  "probe": "UniHub.Adapter.WindowsDisplay.Probe",
+  "driver": "UniHub.Adapter.WindowsDisplay.Driver",
+  "capabilities": [
+    "DisplayTopology",
+    "DisplayDdc"
+  ],
+  "previewSeconds": 15,
+  "ddcDefault": "Read"
+}

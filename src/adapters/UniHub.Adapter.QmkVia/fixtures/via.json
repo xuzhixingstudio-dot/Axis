@@ -1,0 +1,17 @@
+{
+  "source": "Synthetic VIA payload prefixes, zero-padded to 32 bytes. No hardware captures.",
+  "version12": "01000C",
+  "layers": "1102",
+  "getKey": "04010203",
+  "getKeyReply": "040102035C00",
+  "setKey": "050102030004",
+  "block": "12011C04",
+  "blockReply": "12011C0400041234",
+  "legacyColor": "0883",
+  "legacyColorSet": "07831122",
+  "matrixBrightness": "080301",
+  "matrixBrightnessSet": "07030180",
+  "matrixColor": "080304",
+  "matrixColorSet": "0703041122",
+  "rgbLightSpeed": "080203"
+}

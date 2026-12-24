@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+/* 3A-3 · 极净纯白美术馆 × 炭黑主控岛 × 建筑松绿 */
+:root {
+  --canvas: #f4f5f6;
+  --card: #ffffff;
+  --line: rgba(17, 18, 20, 0.07);
+  --line-strong: rgba(17, 18, 20, 0.12);
+  --ink: #111315;
+  --ink-2: #4b5058;
+  --ink-3: #8a909a;
+  --ink-4: #b9bec5;
+  --wash: #f1f2f4;
+  --wash-2: #e8eaed;
+
+  --island: #111315;
+  --island-2: #1a1d21;
+  --island-3: #23272c;
+  --island-line: rgba(255, 255, 255, 0.07);
+  --bone: #f7f8fa;
+  --titanium: #8a909a;
+
+  --sage: #10b981;
+  --sage-deep: #15805b;
+  --sage-tint: #e9f6f0;
+  --amber: #d97706;
+  --amber-tint: #fdf3e3;
+  --red: #dc2626;
+  --red-tint: #fdeceb;
+
+  --shadow-card: 0 1px 2px rgba(17, 18, 20, 0.03), 0 12px 32px -18px rgba(17, 18, 20, 0.12);
+  --shadow-float: 0 2px 6px rgba(17, 18, 20, 0.04), 0 18px 48px -20px rgba(17, 18, 20, 0.22);
+
+  --font-sans: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI', -apple-system, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(16, 185, 129, 0.18);
+}
+
+.num {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'cv11' 1;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* English engineering engraving */
+.engrave {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.gallery-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+}
+
+.hero-island {
+  background:
+    radial-gradient(120% 80% at 20% 0%, rgba(255, 255, 255, 0.045), transparent 60%),
+    linear-gradient(180deg, #15181b 0%, var(--island) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 60px -28px rgba(17, 18, 20, 0.55),
+    0 2px 6px rgba(17, 18, 20, 0.08);
+  color: var(--bone);
+}
+
+.ink-bar {
+  background: linear-gradient(180deg, #16191c 0%, var(--island) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 24px -16px rgba(17, 18, 20, 0.6);
+  color: var(--bone);
+}
+
+/* Unified keyboard focus ring — never a bare outline: none */
+:where(button, [role='slider'], [role='tab'], [role='switch'], a, select, input, [tabindex]):focus {
+  outline: none;
+}
+
+:where(button, [role='slider'], [role='tab'], [role='switch'], a, select, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--sage);
+  outline-offset: 2px;
+}
+
+.on-dark :where(button, [role='slider'], [role='tab'], [role='switch']):focus-visible {
+  outline-color: #34d399;
+}
+
+/* Main scroll viewport */
+.stage-scroll {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.stage-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+
+.stage-scroll::-webkit-scrollbar-thumb {
+  background: rgba(17, 18, 20, 0.12);
+  border: 3px solid var(--canvas);
+  border-radius: 999px;
+}
+
+.stage-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.soft-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.soft-scroll::-webkit-scrollbar-thumb {
+  background: rgba(17, 18, 20, 0.12);
+  border-radius: 999px;
+}
+
+/* Edge fade for the precision ruler tape */
+.tape-mask {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+}
+
+/* Competitive zero-interference: collapse non-critical CSS motion */
+.competitive *,
+.competitive *::before,
+.competitive *::after {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "unihub-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.30.3",
+  "scripts": {
+    "dev": "pnpm --filter @unihub/web dev",
+    "build": "pnpm --filter @unihub/shared build && pnpm --filter @unihub/web build",
+    "typecheck": "pnpm --filter @unihub/shared typecheck && pnpm --filter @unihub/web typecheck",
+    "check:deps": "depcruise . --config .dependency-cruiser.cjs",
+    "test": "node --test ui/web/src/mock/*.test.mjs"
+  },
+  "devDependencies": {
+    "dependency-cruiser": "^16.10.0",
+    "typescript": "^5.8.3"
+  }
+}

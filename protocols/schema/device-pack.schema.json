@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Axis device pack v1",
+  "description": "Discovery metadata only. Each rule describes one collection or system provider. No scripts, paths, commands or raw packets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "id", "license", "verifiedOnHardware", "forbiddenOpcodes", "rules"],
+  "properties": {
+    "version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+    "license": { "enum": ["MIT", "MPL-2.0", "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later"] },
+    "verifiedOnHardware": { "type": "boolean", "description": "Evidence of reference hardware testing, never a grant of authority." },
+    "forbiddenOpcodes": {
+      "type": "array", "minItems": 6, "maxItems": 6, "uniqueItems": true,
+      "items": { "enum": ["firmware", "bootloader", "flash", "ota", "bios", "vbios"] }
+    },
+    "rules": { "type": "array", "minItems": 1, "maxItems": 128, "items": { "$ref": "#/$defs/rule" } }
+  },
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9A-Fa-f]{4}$" },
+    "byte": { "type": "integer", "minimum": 0, "maximum": 255 },
+    "colorwayKey": { "type": "string", "maxLength": 32, "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" },
+    "colorway": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "swatch"],
+      "properties": {
+        "key": { "$ref": "#/$defs/colorwayKey" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 16, "pattern": "^\\S(.*\\S)?$" },
+        "labelEn": { "type": "string", "minLength": 1, "maxLength": 16, "pattern": "^\\S(.*\\S)?$" },
+        "swatch": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolFamily", "permission", "capabilities"],
+      "properties": {
+        "protocolFamily": {
+          "enum": ["hid-feature-90", "hid-io-65", "hid-ff04-64", "hid-ff00-761", "hidpp2", "via-raw",
+                   "mccs", "nvml", "pawnio", "lamp-array", "usb-audio"]
+        },
+        "model": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 .()+/_-]{0,79}$" },
+        "vid": { "$ref": "#/$defs/hex" },
+        "pid": { "$ref": "#/$defs/hex" },
+        "interface": { "$ref": "#/$defs/byte", "description": "MI, decimal" },
+        "usagePage": { "$ref": "#/$defs/hex" },
+        "usage": { "$ref": "#/$defs/hex" },
+        "reportLength": { "type": "integer", "minimum": 1, "maximum": 65535, "description": "Windows length including report ID" },
+        "reportId": { "$ref": "#/$defs/byte", "description": "Expected report ID, checked when enumerator supplies one" },
+        "displayEdid": { "type": "string", "pattern": "^[A-Za-z]{3}[0-9A-Fa-f]{4}$" },
+        "chipId": { "$ref": "#/$defs/hex" },
+        "chipMask": { "pattern": "^[Ff]{3}8$", "type": "string", "description": "Ignore three revision bits" },
+        "permission": { "enum": ["read", "controlled-write"] },
+        "capabilities": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {
+            "enum": ["battery", "dpi", "pollingRate", "mouseSensor", "powerManagement", "anc", "audioBalance", "eq",
+                     "displayDdc", "telemetry", "fanCurve", "gpuPowerLimit", "powerPlan", "platformNetwork", "rgb",
+                     "rapidTrigger", "onboardRemap", "onboardProfile", "switchDebounce", "audioRouting", "displayTopology",
+                     "gamepadTuning", "adaptiveTrigger", "displayNetworkControl", "sidetone", "lowBattery", "receiverIndicators"]
+          }
+        },
+        "declarativeControls": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "enum": ["surface.quality", "dock.indicator", "lighting.sleep", "lighting.intensity", "lighting.accent", "lighting.mode"] }
+        },
+        "vcpCodes": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "enum": ["10", "12", "14", "16", "18", "1A", "60", "62", "D6", "DC"] }
+        },
+        "colorways": {
+          "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+          "description": "Finishes this exact product ships in. Appearance only. The key also selects assets/devices/<slot>-<key>.png",
+          "items": { "$ref": "#/$defs/colorway" }
+        },
+        "defaultColorway": { "$ref": "#/$defs/colorwayKey", "description": "One of the declared keys. Shown until the device or the user says otherwise" }
+      },
+      "dependentRequired": { "pid": ["vid"], "defaultColorway": ["colorways"] },
+      "dependentSchemas": {
+        "colorways": { "anyOf": [{ "required": ["pid"] }, { "required": ["displayEdid"] }] },
+        "chipMask": { "properties": { "chipId": { "pattern": "[08]$" } } },
+        "vcpCodes": { "properties": {
+          "protocolFamily": { "const": "mccs" }, "capabilities": { "contains": { "const": "displayDdc" } }
+        } }
+      },
+      "allOf": [
+        {
+          "not": {
+            "required": ["vid", "pid"],
+            "anyOf": [
+              { "properties": { "vid": { "const": "0451" }, "pid": { "pattern": "^[Aa][Cc][Ee]1$" } } },
+              { "properties": { "vid": { "const": "3679" }, "pid": { "const": "0001" } } },
+              { "properties": { "vid": { "pattern": "^18[Dd]1$" }, "pid": { "pattern": "^[Dd]002$" } } }
+            ]
+          }
+        },
+        {
+          "if": { "anyOf": [
+            { "properties": { "permission": { "const": "read" } } },
+            { "properties": { "capabilities": { "contains": { "const": "rgb" } } } }
+          ] },
+          "then": { "properties": { "declarativeControls": { "items": { "const": "surface.quality" } } } }
+        },
+        {
+          "if": { "properties": { "protocolFamily": { "enum": ["mccs", "pawnio", "nvml"] } } },
+          "then": {
+            "properties": { "interface": false, "usagePage": false, "usage": false, "reportLength": false, "reportId": false },
+            "oneOf": [
+              { "properties": { "protocolFamily": { "const": "mccs" }, "vid": false, "chipId": false, "chipMask": false } },
+              { "properties": { "protocolFamily": { "const": "pawnio" }, "vid": false, "displayEdid": false }, "required": ["chipId"] },
+              { "properties": { "protocolFamily": { "const": "nvml" }, "displayEdid": false, "chipId": false, "chipMask": false }, "required": ["vid"] }
+            ]
+          },
+          "else": {
+            "properties": { "displayEdid": false, "chipId": false, "chipMask": false },
+            "if": { "properties": { "protocolFamily": { "const": "lamp-array" } } },
+            "then": {
+              "required": ["usagePage", "usage"],
+              "properties": { "usagePage": { "const": "0059" }, "usage": { "const": "0001" } }
+            },
+            "else": { "anyOf": [
+              { "required": ["vid", "pid"] }, { "required": ["vid", "reportLength"] },
+              { "required": ["usagePage", "usage", "reportLength"] }
+            ] }
+          }
+        }
+      ]
+    }
+  }
+}

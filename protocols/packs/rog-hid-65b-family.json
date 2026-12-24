@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "rog-hid-65b-family",
+  "license": "MIT",
+  "verifiedOnHardware": true,
+  "forbiddenOpcodes": ["firmware", "bootloader", "flash", "ota", "bios", "vbios"],
+  "rules": [
+    {
+      "protocolFamily": "hid-io-65",
+      "model": "Falchion Ace 75 HE",
+      "vid": "0B05",
+      "usagePage": "FF00",
+      "usage": "0001",
+      "reportLength": 65,
+      "pid": "1C7D",
+      "interface": 1,
+      "permission": "read",
+      "capabilities": ["onboardProfile", "rapidTrigger", "pollingRate", "rgb"],
+      "defaultColorway": "red",
+      "colorways": [
+        { "key": "red", "label": "熔岩红", "labelEn": "Lava red", "swatch": "#C8282B" },
+        { "key": "black", "label": "黑", "labelEn": "Black", "swatch": "#1F1F1F" },
+        { "key": "white", "label": "月光白", "labelEn": "Moonlight white", "swatch": "#F2F2F2" }
+      ]
+    },
+    {
+      "protocolFamily": "lamp-array",
+      "model": "Omni Receiver",
+      "vid": "0B05",
+      "pid": "1ACE",
+      "interface": 4,
+      "usagePage": "0059",
+      "usage": "0001",
+      "reportLength": 51,
+      "permission": "read",
+      "capabilities": ["rgb"]
+    },
+    {
+      "protocolFamily": "hid-io-65",
+      "vid": "0B05",
+      "usagePage": "FF00",
+      "usage": "0001",
+      "reportLength": 65,
+      "permission": "read",
+      "capabilities": ["onboardProfile"]
+    }
+  ]
+}

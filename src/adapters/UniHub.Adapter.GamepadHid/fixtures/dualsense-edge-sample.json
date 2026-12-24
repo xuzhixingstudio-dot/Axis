@@ -1,0 +1,15 @@
+{
+  "host": "Reference",
+  "observedUtc": "2026-12-20T15:29:03Z",
+  "method": "SetupAPI present HID interfaces, parent IDs and HidP_GetCaps only",
+  "serialNumbers": "omitted",
+  "access": "Read",
+  "reportsExchanged": 0,
+  "endpoints": [],
+  "candidate": "054C:0DF2",
+  "status": "offline-candidate",
+  "syntheticInputHex": {
+    "usbFull": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002a00000000000000000000",
+    "bluetoothCharging": "31000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000017000000000000000000000000000000000000002b5c1e1d"
+  }
+}

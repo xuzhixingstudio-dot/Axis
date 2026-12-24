@@ -1,0 +1,123 @@
+[
+  {
+    "Id": "endpoint-1",
+    "Label": "扬声器 (Genelec 9320)",
+    "Flow": 0,
+    "Volume": 100,
+    "Muted": false,
+    "Console": false,
+    "Multimedia": false,
+    "Communications": false,
+    "Kind": "MonitorSpeaker"
+  },
+  {
+    "Id": "endpoint-2",
+    "Label": "扬声器 (INZONE H9 II - Game)",
+    "Flow": 0,
+    "Volume": 100,
+    "Muted": false,
+    "Console": false,
+    "Multimedia": false,
+    "Communications": false,
+    "Kind": "GamingHeadset"
+  },
+  {
+    "Id": "endpoint-3",
+    "Label": "Channel OUT 1/2 (Neumann MT 48)",
+    "Flow": 0,
+    "Volume": 100,
+    "Muted": false,
+    "Console": true,
+    "Multimedia": true,
+    "Communications": false,
+    "Kind": "ProfessionalInterface"
+  },
+  {
+    "Id": "endpoint-4",
+    "Label": "SDM27Q102*30 (NVIDIA High Definition Audio)",
+    "Flow": 0,
+    "Volume": 100,
+    "Muted": false,
+    "Console": false,
+    "Multimedia": false,
+    "Communications": true,
+    "Kind": "Hdmi"
+  },
+  {
+    "Id": "endpoint-5",
+    "Label": "Channel OUT 5/6 (Neumann MT 48)",
+    "Flow": 0,
+    "Volume": 100,
+    "Muted": false,
+    "Console": false,
+    "Multimedia": false,
+    "Communications": false,
+    "Kind": "ProfessionalInterface"
+  },
+  {
+    "Id": "endpoint-6",
+    "Label": "Channel OUT 3/4 (Neumann MT 48)",
+    "Flow": 0,
+    "Volume": 100,
+    "Muted": false,
+    "Console": false,
+    "Multimedia": false,
+    "Communications": false,
+    "Kind": "ProfessionalInterface"
+  },
+  {
+    "Id": "endpoint-7",
+    "Label": "头戴式耳机 (INZONE H9 II - Chat)",
+    "Flow": 0,
+    "Volume": 100,
+    "Muted": false,
+    "Console": false,
+    "Multimedia": false,
+    "Communications": false,
+    "Kind": "GamingHeadset"
+  },
+  {
+    "Id": "endpoint-8",
+    "Label": "Channel IN 3/4 (Neumann MT 48)",
+    "Flow": 1,
+    "Volume": 100,
+    "Muted": false,
+    "Console": false,
+    "Multimedia": false,
+    "Communications": false,
+    "Kind": "ProfessionalInterface"
+  },
+  {
+    "Id": "endpoint-9",
+    "Label": "Elgato 4K X (Elgato 4K X)",
+    "Flow": 1,
+    "Volume": 100,
+    "Muted": false,
+    "Console": true,
+    "Multimedia": true,
+    "Communications": false,
+    "Kind": "Other"
+  },
+  {
+    "Id": "endpoint-10",
+    "Label": "耳机式麦克风 (INZONE H9 II - Chat)",
+    "Flow": 1,
+    "Volume": 100,
+    "Muted": false,
+    "Console": false,
+    "Multimedia": false,
+    "Communications": true,
+    "Kind": "GamingHeadset"
+  },
+  {
+    "Id": "endpoint-11",
+    "Label": "Channel IN 1/2 (Neumann MT 48)",
+    "Flow": 1,
+    "Volume": 100,
+    "Muted": false,
+    "Console": false,
+    "Multimedia": false,
+    "Communications": false,
+    "Kind": "ProfessionalInterface"
+  }
+]

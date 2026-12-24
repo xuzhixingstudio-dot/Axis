@@ -1,0 +1,12 @@
+{
+  "id": "UniHub.Adapter.WindowsAudio",
+  "version": "1.0.0",
+  "platform": "windows",
+  "probe": "UniHub.Adapter.WindowsAudio.Probe",
+  "driver": "UniHub.Adapter.WindowsAudio.Driver",
+  "capabilities": [
+    "AudioRouting"
+  ],
+  "policyConfigDefault": true,
+  "monitorSoftLimit": 80
+}

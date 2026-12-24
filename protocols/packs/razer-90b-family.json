@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "razer-90b-family",
+  "license": "MIT",
+  "verifiedOnHardware": false,
+  "forbiddenOpcodes": ["firmware", "bootloader", "flash", "ota", "bios", "vbios"],
+  "rules": [
+    {
+      "protocolFamily": "hid-feature-90",
+      "model": "Viper V4 Pro wireless receiver",
+      "vid": "1532",
+      "reportLength": 91,
+      "pid": "00E6",
+      "interface": 3,
+      "usagePage": "000C",
+      "usage": "0001",
+      "permission": "read",
+      "capabilities": ["battery", "dpi", "pollingRate", "powerManagement", "lowBattery", "receiverIndicators"],
+      "defaultColorway": "white",
+      "colorways": [
+        { "key": "white", "label": "白", "labelEn": "White", "swatch": "#F2F2F2" },
+        { "key": "black", "label": "黑", "labelEn": "Black", "swatch": "#1F1F1F" }
+      ]
+    },
+    {
+      "protocolFamily": "hid-feature-90",
+      "model": "Viper V4 Pro wired",
+      "vid": "1532",
+      "reportLength": 91,
+      "pid": "00E5",
+      "interface": 3,
+      "usagePage": "000C",
+      "usage": "0001",
+      "permission": "read",
+      "capabilities": ["dpi", "pollingRate"],
+      "defaultColorway": "white",
+      "colorways": [
+        { "key": "white", "label": "白", "labelEn": "White", "swatch": "#F2F2F2" },
+        { "key": "black", "label": "黑", "labelEn": "Black", "swatch": "#1F1F1F" }
+      ]
+    },
+    {
+      "protocolFamily": "hid-feature-90",
+      "vid": "1532",
+      "reportLength": 91,
+      "permission": "read",
+      "capabilities": ["dpi", "pollingRate"]
+    }
+  ]
+}

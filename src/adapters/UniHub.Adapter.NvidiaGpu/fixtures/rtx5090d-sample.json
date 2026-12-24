@@ -1,0 +1,19 @@
+{
+  "Name": "NVIDIA GeForce RTX 5090 D",
+  "Vbios": "98.02.31.00.a4",
+  "TemperatureC": 34,
+  "InstantMilliwatts": 31896,
+  "LimitMilliwatts": 600000,
+  "MinMilliwatts": 400000,
+  "MaxMilliwatts": 600000,
+  "GraphicsMHz": 300,
+  "UsedBytes": 2728689664,
+  "TotalBytes": 34190917632,
+  "FanPercent": 0,
+  "FanRpm": 0,
+  "Generation": 2,
+  "Width": 8,
+  "MaxGeneration": 5,
+  "MaxWidth": 16,
+  "Error": null
+}

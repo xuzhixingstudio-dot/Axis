@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "id": "standard-platform-nvml-pawnio",
+  "license": "MIT",
+  "verifiedOnHardware": false,
+  "forbiddenOpcodes": ["firmware", "bootloader", "flash", "ota", "bios", "vbios"],
+  "rules": [
+    {
+      "protocolFamily": "nvml",
+      "model": "RTX 5090 D",
+      "vid": "10DE",
+      "pid": "2B87",
+      "permission": "read",
+      "capabilities": ["telemetry", "fanCurve", "gpuPowerLimit"],
+      "defaultColorway": "black",
+      "colorways": [
+        { "key": "black", "label": "黑", "labelEn": "Black", "swatch": "#1F1F1F" }
+      ]
+    },
+    {
+      "protocolFamily": "nvml",
+      "vid": "10DE",
+      "permission": "read",
+      "capabilities": ["telemetry"]
+    },
+    {
+      "protocolFamily": "pawnio",
+      "model": "NCT6687-R",
+      "chipId": "D592",
+      "permission": "read",
+      "capabilities": ["telemetry", "fanCurve"]
+    },
+    {
+      "protocolFamily": "pawnio",
+      "model": "NCT6791",
+      "chipId": "C800",
+      "chipMask": "FFF8",
+      "permission": "read",
+      "capabilities": ["telemetry"]
+    },
+    {
+      "protocolFamily": "pawnio",
+      "model": "NCT6792",
+      "chipId": "C910",
+      "chipMask": "FFF8",
+      "permission": "read",
+      "capabilities": ["telemetry"]
+    },
+    {
+      "protocolFamily": "pawnio",
+      "model": "NCT6793",
+      "chipId": "D120",
+      "chipMask": "FFF8",
+      "permission": "read",
+      "capabilities": ["telemetry"]
+    },
+    {
+      "protocolFamily": "pawnio",
+      "model": "NCT6795",
+      "chipId": "D350",
+      "chipMask": "FFF8",
+      "permission": "read",
+      "capabilities": ["telemetry"]
+    },
+    {
+      "protocolFamily": "pawnio",
+      "model": "NCT6796",
+      "chipId": "D420",
+      "chipMask": "FFF8",
+      "permission": "read",
+      "capabilities": ["telemetry"]
+    },
+    {
+      "protocolFamily": "pawnio",
+      "model": "NCT6797",
+      "chipId": "D450",
+      "chipMask": "FFF8",
+      "permission": "read",
+      "capabilities": ["telemetry"]
+    },
+    {
+      "protocolFamily": "pawnio",
+      "model": "NCT6798",
+      "chipId": "D428",
+      "chipMask": "FFF8",
+      "permission": "read",
+      "capabilities": ["telemetry"]
+    },
+    {
+      "protocolFamily": "pawnio",
+      "model": "NCT6799",
+      "chipId": "D800",
+      "chipMask": "FFF8",
+      "permission": "read",
+      "capabilities": ["telemetry"]
+    },
+    {
+      "protocolFamily": "lamp-array",
+      "usagePage": "0059",
+      "usage": "0001",
+      "permission": "read",
+      "capabilities": ["rgb"]
+    }
+  ]
+}

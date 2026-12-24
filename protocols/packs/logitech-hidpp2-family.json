@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "logitech-hidpp2-family",
+  "license": "MIT",
+  "verifiedOnHardware": false,
+  "forbiddenOpcodes": ["firmware", "bootloader", "flash", "ota", "bios", "vbios"],
+  "rules": [
+    {
+      "protocolFamily": "hidpp2",
+      "vid": "046D",
+      "usagePage": "FF00",
+      "reportLength": 20,
+      "permission": "read",
+      "capabilities": ["battery", "dpi", "pollingRate"]
+    },
+    {
+      "protocolFamily": "hidpp2",
+      "vid": "046D",
+      "usagePage": "FF00",
+      "reportLength": 7,
+      "permission": "read",
+      "capabilities": ["battery", "dpi", "pollingRate"]
+    }
+  ]
+}

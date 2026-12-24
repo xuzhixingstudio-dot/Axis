@@ -1,0 +1,34 @@
+{
+  "solution": {
+    "path": "UniHub.sln",
+    "projects": [
+      "src\\UniHub.Core\\UniHub.Core.csproj",
+      "src\\UniHub.Shared\\UniHub.Shared.csproj",
+      "src\\UniHub.MockSandbox\\UniHub.MockSandbox.csproj",
+      "src\\UniHub.Transport\\UniHub.Transport.csproj",
+      "tests\\UniHub.Core.Tests\\UniHub.Core.Tests.csproj",
+      "src\\UniHub.ThermalGuard\\UniHub.ThermalGuard.csproj",
+      "src\\adapters\\UniHub.Adapter.GamepadHid\\UniHub.Adapter.GamepadHid.csproj",
+      "src\\adapters\\UniHub.Adapter.HeadsetHid\\UniHub.Adapter.HeadsetHid.csproj",
+      "src\\adapters\\UniHub.Adapter.LiveScreenGuard\\UniHub.Adapter.LiveScreenGuard.csproj",
+      "src\\adapters\\UniHub.Adapter.MagneticKeyboard\\UniHub.Adapter.MagneticKeyboard.csproj",
+      "src\\adapters\\UniHub.Adapter.NvidiaGpu\\UniHub.Adapter.NvidiaGpu.csproj",
+      "src\\adapters\\UniHub.Adapter.OpenRgbBridge\\UniHub.Adapter.OpenRgbBridge.csproj",
+      "src\\adapters\\UniHub.Adapter.PlatformSensors\\UniHub.Adapter.PlatformSensors.csproj",
+      "src\\adapters\\UniHub.Adapter.PointerHid\\UniHub.Adapter.PointerHid.csproj",
+      "src\\adapters\\UniHub.Adapter.WindowsAudio\\UniHub.Adapter.WindowsAudio.csproj",
+      "src\\adapters\\UniHub.Adapter.WindowsDisplay\\UniHub.Adapter.WindowsDisplay.csproj",
+      "src\\adapters\\UniHub.Adapter.WindowsPlatform\\UniHub.Adapter.WindowsPlatform.csproj",
+      "tests\\UniHub.Adapter.Peripherals.Tests\\UniHub.Adapter.Peripherals.Tests.csproj",
+      "tests\\UniHub.Adapter.Telemetry.Tests\\UniHub.Adapter.Telemetry.Tests.csproj",
+      "tests\\UniHub.Tier2.Tests\\UniHub.Tier2.Tests.csproj",
+      "src\\adapters\\UniHub.Adapter.WebOsTv\\UniHub.Adapter.WebOsTv.csproj",
+      "src\\adapters\\UniHub.Adapter.LogitechHidpp\\UniHub.Adapter.LogitechHidpp.csproj",
+      "tests\\UniHub.Adapter.LogitechHidpp.Tests\\UniHub.Adapter.LogitechHidpp.Tests.csproj",
+      "src\\adapters\\UniHub.Adapter.QmkVia\\UniHub.Adapter.QmkVia.csproj",
+      "tests\\UniHub.Adapter.QmkVia.Tests\\UniHub.Adapter.QmkVia.Tests.csproj",
+      "src\\adapters\\UniHub.Adapter.BoardRgbVendors\\UniHub.Adapter.BoardRgbVendors.csproj",
+      "tests\\UniHub.Adapter.BoardRgbVendors.Tests\\UniHub.Adapter.BoardRgbVendors.Tests.csproj"
+    ]
+  }
+}

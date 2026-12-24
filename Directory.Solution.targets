@@ -1,0 +1,12 @@
+<Project InitialTargets="ExcludeAbsentHidAdapters">
+  <!-- Keep explicit solution/CI entries while allowing a source checkout without optional HID adapters. -->
+  <Target Name="ExcludeAbsentHidAdapters">
+    <ItemGroup>
+      <_AbsentHid Include="UniHub.Adapter.LogitechHidpp" Condition="!Exists('$(MSBuildThisFileDirectory)src/adapters/UniHub.Adapter.LogitechHidpp/UniHub.Adapter.LogitechHidpp.csproj')" />
+      <_AbsentHid Include="UniHub.Adapter.QmkVia" Condition="!Exists('$(MSBuildThisFileDirectory)src/adapters/UniHub.Adapter.QmkVia/UniHub.Adapter.QmkVia.csproj')" />
+      <_AbsentHid Include="UniHub.Adapter.BoardRgbVendors" Condition="!Exists('$(MSBuildThisFileDirectory)src/adapters/UniHub.Adapter.BoardRgbVendors/UniHub.Adapter.BoardRgbVendors.csproj')" />
+      <ProjectReference Remove="@(_AbsentHid->'$(MSBuildThisFileDirectory)src/adapters/%(Identity)/%(Identity).csproj')" />
+      <ProjectReference Remove="@(_AbsentHid->'$(MSBuildThisFileDirectory)tests/%(Identity).Tests/%(Identity).Tests.csproj')" />
+    </ItemGroup>
+  </Target>
+</Project>

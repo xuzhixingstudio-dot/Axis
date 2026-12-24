@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="UniHub.Daemon" />
+    <InternalsVisibleTo Include="UniHub.Adapter.Telemetry.Tests" />
+    <!-- Only AmdFamily17 and LpcIO. Do not deploy the disk, HID or RAM driver stacks. -->
+    <PackageDownload Include="LibreHardwareMonitorLib" Version="[0.9.6]" />
+    <Reference Include="LibreHardwareMonitorLib" HintPath="$(NuGetPackageRoot)/librehardwaremonitorlib/0.9.6/runtimes/win-x64/lib/net10.0/LibreHardwareMonitorLib.dll" Private="true" />
+    <ProjectReference Include="../../UniHub.Shared/UniHub.Shared.csproj" />
+    <ProjectReference Include="../../UniHub.Transport/UniHub.Transport.csproj" />
+    <None Update="manifest.json" CopyToOutputDirectory="PreserveNewest" TargetPath="UniHub.Adapter.PlatformSensors/manifest.json" />
+  </ItemGroup>
+  <Target Name="CheckPawnLibrary" BeforeTargets="ResolveAssemblyReferences">
+    <GetFileHash Files="$(NuGetPackageRoot)/librehardwaremonitorlib/0.9.6/runtimes/win-x64/lib/net10.0/LibreHardwareMonitorLib.dll" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_PawnHash" />
+    </GetFileHash>
+    <Error Condition="'$(_PawnHash)' != '984B539048880D37257A5EDEAB36378152C54943069F400D68A34565292D35DA'" Text="Unexpected LHM binary. Re-audit before updating." />
+  </Target>
+  <ItemGroup>
+    <Compile Include="../PawnIoTrust.cs" Link="PawnIoTrust.cs" />
+  </ItemGroup>
+</Project>

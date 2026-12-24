@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.0.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
+    <Using Include="Xunit" />
+    <Compile Include="../../src/UniHub.Host/PointerBinding.cs;../../src/UniHub.Host/MatrixBinding.cs" />
+    <ProjectReference Include="../../src/adapters/UniHub.Adapter.MagneticKeyboard/UniHub.Adapter.MagneticKeyboard.csproj" />
+    <Compile Include="../../src/UniHub.Host/DesktopSession.cs;../../src/UniHub.Host/DeskCards.cs" />
+    <ProjectReference Include="../../src/adapters/UniHub.Adapter.LiveScreenGuard/UniHub.Adapter.LiveScreenGuard.csproj" />
+    <ProjectReference Include="../../src/adapters/UniHub.Adapter.GamepadHid/UniHub.Adapter.GamepadHid.csproj" />
+    <ProjectReference Include="../../src/adapters/UniHub.Adapter.OpenRgbBridge/UniHub.Adapter.OpenRgbBridge.csproj" />
+    <Compile Include="../../src/UniHub.Host/ProtocolDiagnostics.cs;../../src/UniHub.Host/BoardLighting.cs;../../src/UniHub.Host/LaunchOptions.cs;../../src/UniHub.Host/Television.cs" />
+    <ProjectReference Include="../../src/adapters/UniHub.Adapter.WebOsTv/UniHub.Adapter.WebOsTv.csproj" />
+    <ProjectReference Include="../../src/UniHub.Ipc/UniHub.Ipc.csproj" />
+    <ProjectReference Include="../../src/adapters/UniHub.Adapter.WindowsAudio/UniHub.Adapter.WindowsAudio.csproj" />
+    <ProjectReference Include="../../src/adapters/UniHub.Adapter.WindowsDisplay/UniHub.Adapter.WindowsDisplay.csproj" />
+    <ProjectReference Include="../../src/adapters/UniHub.Adapter.WindowsPlatform/UniHub.Adapter.WindowsPlatform.csproj" />
+    <ProjectReference Include="../../src/UniHub.Daemon/UniHub.Daemon.csproj" />
+    <ProjectReference Include="../../src/UniHub.SessionAgent/UniHub.SessionAgent.csproj" />
+    <ProjectReference Include="../../src/UniHub.MockSandbox/UniHub.MockSandbox.csproj" />
+  </ItemGroup>
+  <Import Project="../../src/UniHub.Host/OptionalHid.props" />
+</Project>

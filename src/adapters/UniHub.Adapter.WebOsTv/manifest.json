@@ -1,0 +1,15 @@
+{
+  "id": "UniHub.Adapter.WebOsTv",
+  "version": 1,
+  "tier": 2,
+  "access": "Read",
+  "writeLocked": true,
+  "capabilities": ["displayNetworkControl"],
+  "match": "explicit private IPv4, WSS only, default port 3001",
+  "permissions": "interactive pairing, local client-key, no discovery",
+  "probe": "UniHub.Adapter.WebOsTv.Probe",
+  "driver": "UniHub.Adapter.WebOsTv.Driver",
+  "queries": ["getPowerState", "getForegroundAppInfo", "getExternalInputList", "getVolume", "getStatus"],
+  "manual": ["turnOffScreen", "turnOnScreen", "turnOff", "switchInput", "setVolume", "setMute", "launch", "createToast", "wakeOnLan"],
+  "integrity": { "algorithm": "SHA-256", "source": "host-signed catalog", "requiredBeforeLoad": true }
+}

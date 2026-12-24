@@ -1,0 +1,26 @@
+{
+  "id": "UniHub.Adapter.HeadsetHid",
+  "version": 1,
+  "access": "Read",
+  "probe": "UniHub.Adapter.HeadsetHid.Probe",
+  "driver": "UniHub.Adapter.HeadsetHid.Driver",
+  "hardwareReportsEnabled": true,
+  "protocol": "MI_05 FF04 HCI GET. Manual ANC, ambient level, voice focus, sidetone, Game/Chat and auto power off require live settings, independent readback and a connected headset.",
+  "liveEvidence": "fixtures/h9-ii-live.json",
+  "reference": "https://github.com/Sapd/HeadsetControl/blob/master/lib/devices/protocols/sony_inzone_protocol.hpp",
+  "model": "INZONE H9 II",
+  "ids": [
+    "054C:0FA8"
+  ],
+  "interfaces": [
+    "MI_05 FF04 64"
+  ],
+  "excluded": [
+    "MI_00",
+    "MI_03"
+  ],
+  "pcAudioOnly": ["10-band EQ preset", "Dynamic range compression", "Spatial audio", "Capture volume and mute"],
+  "offlineOnly": [
+    "10-band EQ model"
+  ]
+}

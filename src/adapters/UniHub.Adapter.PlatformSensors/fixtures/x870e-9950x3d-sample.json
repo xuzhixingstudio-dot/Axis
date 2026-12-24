@@ -1,0 +1,39 @@
+{
+  "Manufacturer": "Micro-Star International Co., Ltd.",
+  "Board": "MEG X870E GODLIKE (MS-7E48)",
+  "Cpu": "AMD Ryzen 9 9950X3D 16-Core Processor",
+  "BiosVersion": "1.A73",
+  "BiosDate": "2026-06-26",
+  "Elevated": false,
+  "PawnIoRunning": false,
+  "Drives": [
+    {
+      "Model": "Samsung SSD 9100 PRO 4TB",
+      "HealthCode": 0,
+      "TemperatureC": null,
+      "WearPercent": null
+    },
+    {
+      "Model": "Samsung SSD 9100 PRO 4TB",
+      "HealthCode": 0,
+      "TemperatureC": null,
+      "WearPercent": null
+    },
+    {
+      "Model": "Samsung SSD 9100 PRO 4TB",
+      "HealthCode": 0,
+      "TemperatureC": null,
+      "WearPercent": null
+    }
+  ],
+  "Pcie": {
+    "Device": "NVIDIA GeForce RTX 5090 D",
+    "Generation": 5,
+    "Width": 8,
+    "MaxGeneration": 5,
+    "MaxWidth": 16
+  },
+  "Sensors": [],
+  "Error": null,
+  "Status": "ElevationRequired"
+}

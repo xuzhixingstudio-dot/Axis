@@ -1,0 +1,56 @@
+{
+  "host": "Reference",
+  "observedUtc": "2026-12-20T17:12:36Z",
+  "method": "SetupAPI present HID interfaces and parent IDs, HidD_GetPreparsedData + HidP_GetCaps",
+  "desiredAccess": 0,
+  "lengthsIncludeReportId": true,
+  "serialNumbers": "omitted",
+  "access": "Read",
+  "reportsExchanged": 0,
+  "endpoints": [
+    {
+      "id": "054C:0FA8",
+      "interface": "MI_05",
+      "page": "0xFF13",
+      "usage": "0x0001",
+      "inputBytes": 62,
+      "outputBytes": 62,
+      "featureBytes": 0,
+      "selected": false
+    },
+    {
+      "id": "054C:0FA8",
+      "interface": "MI_05",
+      "page": "0x000C",
+      "usage": "0x0001",
+      "inputBytes": 2,
+      "outputBytes": 0,
+      "featureBytes": 0,
+      "selected": false
+    },
+    {
+      "id": "054C:0FA8",
+      "interface": "MI_05",
+      "page": "0xFF04",
+      "usage": "0x0001",
+      "inputBytes": 64,
+      "outputBytes": 64,
+      "featureBytes": 0,
+      "selected": true
+    },
+    {
+      "id": "054C:0FA8",
+      "interface": "MI_05",
+      "page": "0x000B",
+      "usage": "0x0005",
+      "inputBytes": 2,
+      "outputBytes": 2,
+      "featureBytes": 0,
+      "selected": false
+    }
+  ],
+  "excludedInterfaces": [
+    "MI_00",
+    "MI_03"
+  ]
+}

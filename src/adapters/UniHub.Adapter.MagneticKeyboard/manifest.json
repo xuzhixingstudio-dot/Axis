@@ -1,0 +1,15 @@
+{
+  "id": "UniHub.Adapter.MagneticKeyboard",
+  "tier": 2,
+  "access": "Read",
+  "writeLocked": true,
+  "devices": [
+    { "usb": "0B05:1C7D", "model": "ROG Falchion Ace 75 HE",
+      "protocol": "MI_01 FF00/1 65B，m705 默认只读，适配器单项确认写入并独立回读",
+      "manual": "StaticBrightness, StaticColor, Actuation, RapidSensitivity (empty shared preset), FnMode. ApplyConfiguration: key actuation, zones, key RT, simple remap, panel modes, touch gestures, effect banks, static analog, device WDL, Speed Tap off only. Explicit confirmation, independent readback, no save" },
+    { "usb": "0B05:1ACE", "model": "Omni", "interface": 4, "usagePage": 89, "usage": 1,
+      "manual": "Windows.Devices.Lights.LampArray only, 81 lamps, ownership readback only" }
+  ],
+  "format": "UniHub offline profile, not HID reports",
+  "socd": "observe-or-confirm-disable-only"
+}

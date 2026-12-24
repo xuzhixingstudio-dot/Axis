@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><DefineConstants>$(DefineConstants);INVENTORY_HID</DefineConstants></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../WindowsHidMetadata.cs" Link="WindowsHid.cs" />
+    <ProjectReference Include="../../UniHub.Shared/UniHub.Shared.csproj" />
+    <InternalsVisibleTo Include="UniHub.Adapter.QmkVia.Tests" />
+    <None Update="manifest.json" CopyToOutputDirectory="PreserveNewest" TargetPath="$(AssemblyName)/manifest.json" />
+  </ItemGroup>
+</Project>

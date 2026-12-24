@@ -1,0 +1,123 @@
+{
+  "license": "MIT",
+  "entries": [
+    {
+      "id": "rog-gear-link",
+      "match": { "category": "Keyboard", "vid": "0B05", "pid": ["1C7D"], "prefix": ["ROG Falchion Ace 75 HE", "ASUS ROG Falchion Ace 75 HE"] },
+      "channelKind": "web-updater",
+      "url": "https://gearlink.asus.com/",
+      "titleZh": "ROG Gear Link 键盘更新",
+      "titleEn": "ROG Gear Link keyboard update",
+      "stepsZh": "用支持 WebHID 的浏览器连接键盘，在 Gear Link 中核对型号并查看更新。无需安装奥创。",
+      "stepsEn": "Connect your keyboard in a WebHID browser and check the model and updates in Gear Link. Armoury Crate is optional."
+    },
+    {
+      "id": "razer-pointer",
+      "match": { "category": "Pointer", "vid": "1532", "pid": ["00E6", "00E5"], "prefix": ["Razer Viper V4 Pro"] },
+      "channelKind": "standalone-tool",
+      "url": "https://mysupport.razer.com/app/answers/detail/a_id/4166",
+      "titleZh": "Razer 鼠标独立更新器",
+      "titleEn": "Razer mouse firmware updater",
+      "stepsZh": "Viper V4 Pro（RZ01-0563）官方独立更新器 v1.04.01_r1。先插入无线接收器，再按提示用 USB 线连接鼠标完成更新。若直链失效，请点「官方网页」。",
+      "stepsEn": "Official Viper V4 Pro (RZ01-0563) standalone updater v1.04.01_r1. Plug in the wireless receiver first, then connect the mouse by USB when prompted to finish the update. If the direct link fails, select “Official Page”.",
+      "directDownload": {
+        "url": "https://dl.razerzone.com/drivers/ViperV4Pro/win/D00937B5E998B0489F3D98DAD62F9B2F/ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe",
+        "allowedHosts": ["dl.razerzone.com"],
+        "fileName": "ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe",
+        "kind": "exe",
+        "expectedSigners": ["Razer USA Ltd."],
+        "maxBytes": 67108864,
+        "expectedSha256": "ADEE072A5CE007923E545B8B9885C1E5AA8593651B94AE449EE8A43A218E9DF9"
+      }
+    },
+    {
+      "id": "inzone-headset",
+      "match": { "category": "Audio", "vid": "054C", "pid": ["0FA8"], "prefix": ["WH-G910N", "Sony INZONE H9 II", "INZONE H9 II"] },
+      "channelKind": "support-page",
+      "url": "https://www.sony.com/electronics/support/audio-support/wh-g910n/downloads",
+      "titleZh": "Sony INZONE H9 II 耳机固件",
+      "titleEn": "Sony INZONE H9 II headset firmware",
+      "stepsZh": "免装电脑驱动即可查版本。用手机蓝牙连接耳机，打开 Sony | Sound Connect 查看。仅当 App 提供 WH-G910N 固件更新时才按提示更新。索尼目前公布的更新方式是在电脑上使用官方 INZONE Hub。",
+      "stepsEn": "No PC driver is needed to check the version. Connect by Bluetooth in Sony | Sound Connect on your phone. Update there only if the app offers firmware for WH-G910N. Sony currently documents updates via the official INZONE Hub on PC."
+    },
+    {
+      "id": "inzone-display-m10s2",
+      "match": { "category": "Display", "edid": "SNY0838", "prefix": ["SDM-27Q102", "SDM27Q102", "INZONE M10S II", "Sony INZONE M10S II", "SNY0838"] },
+      "channelKind": "support-page",
+      "url": "https://www.sony.com/electronics/support/monitors-sdm-series/sdm-27q102",
+      "titleZh": "Sony INZONE M10S II（SDM-27Q102）U 盘固件",
+      "titleEn": "Sony INZONE M10S II (SDM-27Q102) USB firmware",
+      "stepsZh": "核对铭牌型号，下载并解压固件包。仅将 SDM-27Q102.bin 复制到 U 盘根目录，插入显示器的 UPDATE 口，在显示器菜单中选择 USB 软件更新。无需在电脑安装驱动或 INZONE Hub。",
+      "stepsEn": "Check the model label, then download and extract the firmware. Copy only SDM-27Q102.bin to the root of a USB drive. Plug it into the monitor’s UPDATE port and select USB software update in the monitor menu. No PC driver or INZONE Hub is required."
+    },
+    {
+      "id": "inzone-display-m10s",
+      "match": { "category": "Display", "prefix": ["SDM-27Q10S", "SDM27Q10S", "INZONE M10S", "Sony INZONE M10S"] },
+      "channelKind": "support-page",
+      "url": "https://www.sony.com/electronics/support/monitors-sdm-series/sdm-27q10s",
+      "titleZh": "Sony INZONE M10S（SDM-27Q10S）U 盘固件",
+      "titleEn": "Sony INZONE M10S (SDM-27Q10S) USB firmware",
+      "stepsZh": "核对铭牌型号，下载并解压固件包。仅将 SDM-27Q10S.bin 复制到 U 盘根目录，插入显示器的 UPDATE 口，在显示器菜单中选择 USB 软件更新。无需在电脑安装驱动或 INZONE Hub。",
+      "stepsEn": "Check the model label, then download and extract the firmware. Copy only SDM-27Q10S.bin to the root of a USB drive. Plug it into the monitor’s UPDATE port and select USB software update in the monitor menu. No PC driver or INZONE Hub is required."
+    },
+    {
+      "id": "msi-board",
+      "match": { "category": "System", "prefix": ["MS-7E48", "MSI MEG X870E GODLIKE", "MEG X870E GODLIKE"] },
+      "channelKind": "bios-flash",
+      "url": "https://www.msi.com/support/download",
+      "titleZh": "MSI 主板 BIOS",
+      "titleEn": "MSI motherboard BIOS",
+      "stepsZh": "核对主板型号与修订版，按官网说明用 U 盘进入 M-Flash。请勿在系统内盲刷。",
+      "stepsEn": "Verify the board model and revision, then follow the USB M-Flash guide. Avoid flashing from the operating system."
+    },
+    {
+      "id": "gigabyte-graphics",
+      "match": { "category": "Gpu", "vendor": "gigabyte", "prefix": ["GIGABYTE", "AORUS"] },
+      "channelKind": "support-page",
+      "url": "https://www.gigabyte.com/Support/Graphics-Card",
+      "titleZh": "GIGABYTE 显卡支持",
+      "titleEn": "GIGABYTE graphics card support",
+      "stepsZh": "按显卡完整型号和硬件修订版查找支持页，核对 VBIOS 适用范围。",
+      "stepsEn": "Find the exact card model and revision. Check VBIOS compatibility on its support page."
+    },
+    {
+      "id": "nvidia-graphics",
+      "match": { "category": "Gpu", "vid": "10DE", "vendor": "nvidia", "prefix": ["NVIDIA"] },
+      "channelKind": "support-page",
+      "url": "https://www.nvidia.com/drivers",
+      "titleZh": "NVIDIA 显卡驱动支持",
+      "titleEn": "NVIDIA driver support",
+      "stepsZh": "按显卡型号查询驱动。VBIOS 更新请另向显卡制造商核实。",
+      "stepsEn": "Select the GPU model to check drivers. Consult the card manufacturer for VBIOS updates."
+    },
+    {
+      "id": "logitech-support",
+      "match": { "vid": "046D", "vendor": "logitech", "prefix": ["Logitech"] },
+      "channelKind": "standalone-tool",
+      "url": "https://support.logi.com/",
+      "titleZh": "罗技板载配置工具与产品支持",
+      "titleEn": "Logitech Onboard Memory Manager and product support",
+      "stepsZh": "直接下载的是罗技官方独立板载配置工具 Onboard Memory Manager（OMM），仅用于配置兼容鼠标的板载内存。更新固件请点击「官方网页」，前往 support.logi.com 核对型号和更新方式。",
+      "stepsEn": "The direct download is Logitech’s standalone Onboard Memory Manager (OMM) for configuring onboard memory on compatible mice. For firmware updates, select “Official Page” to check your model and instructions at support.logi.com.",
+      "directDownload": {
+        "url": "https://download01.logi.com/web/ftp/pub/techsupport/gaming/OnboardMemoryManager_2.5.358.exe",
+        "allowedHosts": ["download01.logi.com"],
+        "fileName": "OnboardMemoryManager_2.5.358.exe",
+        "kind": "exe",
+        "expectedSigners": ["Logitech Inc"],
+        "maxBytes": 67108864,
+        "expectedSha256": "CF9888C01FE9EC84E9B20346C300C0D9E809779421FAB3898562750B5BE0314A"
+      }
+    },
+    {
+      "id": "via-keyboard",
+      "match": { "category": "Keyboard", "prefix": ["QMK", "VIA"] },
+      "channelKind": "support-page",
+      "url": "https://usevia.app/",
+      "titleZh": "QMK / VIA 键盘支持",
+      "titleEn": "QMK / VIA keyboard support",
+      "stepsZh": "在 VIA 的固件与文档入口核对键盘兼容性，更新方式以键盘作者说明为准。",
+      "stepsEn": "Check compatibility under Firmware + Docs in VIA. Follow the keyboard maker’s update instructions."
+    }
+  ]
+}

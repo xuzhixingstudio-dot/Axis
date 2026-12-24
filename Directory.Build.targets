@@ -1,0 +1,40 @@
+<Project>
+  <Target Name="CheckUniHubDependencies" BeforeTargets="PrepareForBuild;ResolveProjectReferences">
+    <PropertyGroup>
+      <_Root>$(MSBuildThisFileDirectory.Replace('\', '/').TrimEnd('/').ToLowerInvariant())/src</_Root>
+      <_Dir>$(MSBuildProjectDirectory.Replace('\', '/').TrimEnd('/').ToLowerInvariant())</_Dir>
+      <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.shared'">Shared</_Layer>
+      <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.transport'">Transport</_Layer>
+      <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.ipc'">Ipc</_Layer>
+      <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.thermalguard'">ThermalGuard</_Layer>
+      <_Layer Condition="$(_Dir.StartsWith('$(_Root)/adapters/'))">Adapter</_Layer>
+      <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.core'">Core</_Layer>
+      <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.mocksandbox'">Sandbox</_Layer>
+      <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.ui'">UI</_Layer>
+      <_Layer Condition="'$(_Dir)' == '$(_Root)/unihub.host' or '$(_Dir)' == '$(_Root)/unihub.daemon' or '$(_Dir)' == '$(_Root)/unihub.sessionagent'">Host</_Layer>
+    </PropertyGroup>
+    <Error Condition="'$(_Layer)' == '' and ('$(_Dir)' == '$(_Root)' or $(_Dir.StartsWith('$(_Root)/')))" Code="UH002"
+           Text="Unregistered project under src: $(MSBuildProjectFullPath). Register its layer in Directory.Build.targets." />
+    <ItemGroup Condition="'@(ProjectReference)' != ''">
+      <_Dependency Include="@(ProjectReference)">
+        <Canonical>$([System.String]::Copy('%(ProjectReference.FullPath)').Replace('\', '/').TrimEnd('/').ToLowerInvariant())</Canonical>
+      </_Dependency>
+      <_Dependency Remove="@(_Dependency)" Condition="'$(_Layer)' != 'Shared' and '%(_Dependency.Canonical)' == '$(_Root)/unihub.shared/unihub.shared.csproj'" />
+      <_Dependency Remove="@(_Dependency)" Condition="('$(_Layer)' == 'Adapter' or '$(_Layer)' == 'Ipc' or '$(_Layer)' == 'Host') and '%(_Dependency.Canonical)' == '$(_Root)/unihub.transport/unihub.transport.csproj'" />
+      <_Dependency Remove="@(_Dependency)" Condition="'$(_Layer)' == 'Sandbox' and '%(_Dependency.Canonical)' == '$(_Root)/unihub.core/unihub.core.csproj'" />
+      <_Dependency Remove="@(_Dependency)" Condition="'$(_Layer)' == 'Host' and (
+          '%(_Dependency.Canonical)' == '$(_Root)/unihub.ui/unihub.ui.csproj' or
+          '%(_Dependency.Canonical)' == '$(_Root)/unihub.mocksandbox/unihub.mocksandbox.csproj' or
+          '%(_Dependency.Canonical)' == '$(_Root)/unihub.core/unihub.core.csproj' or
+          '%(_Dependency.Canonical)' == '$(_Root)/unihub.ipc/unihub.ipc.csproj' or
+          '%(_Dependency.Canonical)' == '$(_Root)/unihub.thermalguard/unihub.thermalguard.csproj' or
+          $([System.String]::Copy('%(_Dependency.Canonical)').StartsWith('$(_Root)/adapters/')))" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_Denied>@(_Dependency)</_Denied>
+      <_Denied>$(_Denied.Replace('\', '/').TrimEnd('/').ToLowerInvariant())</_Denied>
+    </PropertyGroup>
+    <Error Condition="'$(_Layer)' != '' and '$(_Denied)' != ''" Code="UH001"
+           Text="$(_Layer) cannot reference $(_Denied)" />
+  </Target>
+</Project>

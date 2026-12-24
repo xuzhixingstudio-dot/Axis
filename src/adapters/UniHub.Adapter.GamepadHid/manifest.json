@@ -1,0 +1,15 @@
+{
+  "id": "UniHub.Adapter.GamepadHid",
+  "version": 1,
+  "access": "Read",
+  "probe": "UniHub.Adapter.GamepadHid.Probe",
+  "driver": "UniHub.Adapter.GamepadHid.Driver",
+  "hardwareReportsEnabled": false,
+  "model": "DualSense Edge",
+  "ids": [
+    "054C:0DF2"
+  ],
+  "interfaces": [
+    "Generic Desktop Gamepad"
+  ]
+}

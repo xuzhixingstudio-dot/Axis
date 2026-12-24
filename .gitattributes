@@ -1,0 +1,5 @@
+# The manifest hashes the exact fixture bytes, including line endings.
+/src/adapters/UniHub.Adapter.BoardRgbVendors/fixtures/sample.json text eol=lf
+# Public source export verifies the approved artwork byte for byte.
+/assets/brand/*.svg text eol=lf
+/assets/brand/*.ico binary

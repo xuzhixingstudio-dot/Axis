@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework />
+    <TargetFrameworks>net10.0;net10.0-windows10.0.26100.0</TargetFrameworks>
+  </PropertyGroup>
+  <PropertyGroup><DefineConstants>$(DefineConstants);KEYBOARD_HID</DefineConstants></PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="UniHub.Adapter.Peripherals.Tests" />
+    <Compile Include="../../WindowsHidMetadata.cs" Link="WindowsHid.cs" />
+    <ProjectReference Include="../../UniHub.Shared/UniHub.Shared.csproj" />
+    <ProjectReference Include="../../UniHub.Transport/UniHub.Transport.csproj" />
+    <None Update="manifest.json;fixtures/*.json" CopyToOutputDirectory="PreserveNewest"
+          TargetPath="$(AssemblyName)/%(Identity)" />
+  </ItemGroup>
+</Project>

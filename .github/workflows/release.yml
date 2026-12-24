@@ -1,0 +1,112 @@
+name: Axis Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Keep the release private as a draft
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      DOTNET_INSTALL_DIR: C:\dotnet
+      NUGET_PACKAGES: ${{ github.workspace }}\temp\packages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+
+      - name: Resolve release tag
+        run: |
+          # Manual runs on a branch use the project's version and the checked-out commit.
+          $tag = $env:GITHUB_REF_NAME
+          if ($env:GITHUB_REF_TYPE -ne 'tag') {
+            $version = ([xml](Get-Content -Raw Directory.Build.props)).Project.PropertyGroup.VersionPrefix
+            if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid VersionPrefix' }
+            $tag = "v$version"
+          }
+          if ($tag -cnotlike 'v*') { throw 'Select a v* tag or a branch' }
+          $existing = git tag --list $tag
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($existing -and (git rev-parse "refs/tags/$tag^{commit}") -ne (git rev-parse HEAD)) {
+            throw "Tag $tag points to another commit"
+          }
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+
+      - name: Protocol schema and prohibited devices
+        run: ./scripts/validate-protocols.ps1
+      - name: Check supported devices matrix
+        run: pwsh -NoProfile -File scripts/generate-supported-devices.ps1 -Check
+      - name: Web reference and dependency boundaries
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($gate in 'typecheck','check:deps','test','build') {
+            pnpm run $gate
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Release build
+        run: dotnet build UniHub.sln -c Release -p:ShouldUnsetParentConfigurationAndPlatform=false
+      - name: All tests as a standard user
+        run: ./scripts/ci-standard-user.ps1
+
+      - name: Package verified portable files and optional bilingual installer
+        run: |
+          ./scripts/publish-portable.ps1 -OutputDirectory temp/portable
+          ./scripts/build-installer.ps1 -ValidateOnly temp/portable
+          $portable = (Resolve-Path temp/portable).Path
+          $out = (New-Item -ItemType Directory -Path temp/release).FullName
+          $version = $env:RELEASE_TAG.Substring(1)
+          if ($version -notmatch '^[0-9][0-9A-Za-z.+-]*$') { throw 'Invalid release version' }
+          [IO.Compression.ZipFile]::CreateFromDirectory($portable, "$out/Axis-$version-win-x64-portable.zip")
+
+          # Compile the same validated payload with the English and Chinese recipe.
+          $iscc = (Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue).Source
+          if (!$iscc) {
+            $iscc = @(${env:ProgramFiles(x86)}, $env:ProgramFiles, "$env:LOCALAPPDATA\Programs") |
+              ForEach-Object { Join-Path $_ 'Inno Setup 6\ISCC.exe' } |
+              Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+          }
+          if ($iscc) {
+            & $iscc "/DPortableDir=$portable" "/DAppVersion=$version" "/O$out" installer/UniHub.iss
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            if (!(Get-Item -LiteralPath "$out/Axis-Setup-$version.exe").Length) { throw 'Empty installer' }
+          } else {
+            Write-Warning 'Inno Setup not installed. Releasing the portable archive only.'
+          }
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          Get-ChildItem temp/release -File | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          } | Set-Content temp/SHA256SUMS.txt -Encoding utf8NoBOM
+          Move-Item temp/SHA256SUMS.txt temp/release/
+
+      - name: Create GitHub release and attach verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ github.event_name == 'push' || inputs.draft }}
+        run: |
+          $assets = @(Get-ChildItem temp/release -File | ForEach-Object FullName)
+          $options = @('--target', $env:GITHUB_SHA, '--title', "Axis (执一) $env:RELEASE_TAG", '--generate-notes')
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $options += '--verify-tag' }
+          if ($env:DRAFT -ne 'false') { $options += '--draft' }
+          gh release create $env:RELEASE_TAG @options @assets

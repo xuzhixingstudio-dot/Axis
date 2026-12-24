@@ -1,0 +1,8 @@
+{
+  "Power": { "Milliwatts": 600000, "Min": 400000, "Max": 600000, "Default": 600000 },
+  "Fans": [
+    { "Percent": 0, "Policy": 0 },
+    { "Percent": 0, "Policy": 0 },
+    { "Percent": 0, "Policy": 0 }
+  ]
+}

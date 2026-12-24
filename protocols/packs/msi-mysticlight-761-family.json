@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "msi-mysticlight-761-family",
+  "license": "MIT",
+  "verifiedOnHardware": true,
+  "forbiddenOpcodes": ["firmware", "bootloader", "flash", "ota", "bios", "vbios"],
+  "rules": [
+    {
+      "protocolFamily": "hid-ff00-761",
+      "model": "MEG X870E GODLIKE",
+      "vid": "0DB0",
+      "usagePage": "FF00",
+      "usage": "0001",
+      "reportLength": 761,
+      "reportId": 80,
+      "pid": "0076",
+      "permission": "read",
+      "capabilities": ["rgb"],
+      "defaultColorway": "black-gold",
+      "colorways": [
+        { "key": "black-gold", "label": "黑金", "labelEn": "Black and gold", "swatch": "#D4A64A" }
+      ]
+    },
+    {
+      "protocolFamily": "hid-ff00-761",
+      "vid": "0DB0",
+      "usagePage": "FF00",
+      "usage": "0001",
+      "reportLength": 761,
+      "reportId": 80,
+      "permission": "read",
+      "capabilities": ["rgb"]
+    }
+  ]
+}

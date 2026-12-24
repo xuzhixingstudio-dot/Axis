@@ -1,0 +1,35 @@
+{
+  "id": "UniHub.Adapter.PointerHid",
+  "version": 1,
+  "access": "Read",
+  "probe": "UniHub.Adapter.PointerHid.Probe",
+  "driver": "UniHub.Adapter.PointerHid.Driver",
+  "hardwareReportsEnabled": true,
+  "getOnly": { "ids": ["1532:00E6", "1532:00E5"], "interface": "MI_03", "featureBytes": 91,
+    "commands": ["00:81", "00:82", "00:87", "07:80", "07:84", "04:85", "04:86", "00:C0", "07:83", "07:81",
+      "05:8A", "05:80", "05:81", "05:84", "02:8C", "0B:83", "0B:85", "0B:8B", "0B:90", "0B:91", "0B:93", "0B:94"],
+    "receiverOnly": { "id": "1532:00E6", "commands": ["00:92", "00:93", "00:B8", "07:96", "07:95"] } },
+  "conditionalWrites": { "interface": "MI_03", "featureBytes": 91,
+    "dpi": { "get": "04:86", "set": "04:06" },
+    "lowBattery": { "get": "07:81", "set": "07:01", "percent": [5, 100] },
+    "receiverIndicators": { "id": "1532:00E6", "get": "07:95", "set": "07:15", "requiresAwake": false, "requiresFreshReadback": true },
+    "sleep": { "get": "07:83", "set": "07:03" },
+    "pollingRate": { "get": "00:C0", "set": "00:40" },
+    "synapse": { "requiresAwake": true, "requiresFreshReadback": true, "profile": 1,
+      "rotation": "0B:14", "tracking": ["0B:03", "0B:0B", "0B:05"],
+      "sensitivity": ["0B:10", "0B:11", "0B:13"], "button": "02:0C" } },
+  "model": "Viper V4 Pro",
+  "ids": [
+    "1532:00E6",
+    "1532:00E5"
+  ],
+  "interfaces": [
+    "MI_03 Feature 91",
+    "MI_04 FF13 62"
+  ],
+  "offlineOnly": [
+    "sensor calibration model",
+    "00:05 legacy polling",
+    "04:05 single DPI"
+  ]
+}
