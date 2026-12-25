@@ -449,6 +449,296 @@ public sealed class BoardSetupTests
     public void AttentionSeparatesOptOutFromBrokenService(DaemonServiceState service, bool connected, bool warning) =>
         Assert.Equal(warning, Loc.SetupAttention(service, connected));
 
+    private static readonly long Now = 10 * TimeProvider.System.TimestampFrequency;
+    private static readonly BoardSetupStatus PortableOffer = new(Offer, BoardBenefit.Confirmed, Dual, false, false, true);
+    private static Metric Temp(string key) => new(key, "sensor", 42.6m, "°C", 1);
+    private static HubSnapshot Sample(params Metric[] metrics)
+    {
+        var data = new Telemetry("sample", [.. metrics], Now);
+        var board = new Device("board", "sample", DeviceCategory.System, "board", "board",
+            ImmutableDictionary<CapabilityId, Slot>.Empty.Add(data.Id, new(data, Access.Read)));
+        return new(ImmutableDictionary<string, Device>.Empty.Add(board.Id, board), [], [], null, null, false, false, [])
+        {
+            Live = new([]) { Unified = true, ServiceState = DaemonServiceState.NotInstalled, DaemonConnected = true }
+        };
+    }
+
+    private static Metric? Summary(HubSnapshot snapshot, long? now = null) =>
+        UiPolicy.SummaryTemperature(snapshot.Devices["board"], snapshot.Live, now ?? Now);
+
+    [Fact]
+    public void PortableConsoleReadingWinsOverSetupOfferOnAllThreeSurfaces()
+    {
+        var snapshot = Sample(Temp("cpu.tctl"));
+        var sensors = UiPolicy.BoardTelemetry(snapshot, Now);
+        Assert.Equal(42.6m, Summary(snapshot)!.Value);
+        Assert.Equal(BoardSource.Connected, sensors.Source);
+        Assert.False(sensors.ServiceWarning);
+        Assert.Equal("传感器已连接", Loc.BoardLabel(sensors, PortableOffer).Zh);
+        var message = Loc.BoardSummary(sensors, PortableOffer);
+        Assert.Contains(Loc.SetupConnected.Text, message);
+        Assert.DoesNotContain(Loc.SetupInstalledCopy.Text, message);
+        var view = Source("src/UniHub.UI/MainWindow.BoardSetup.cs");
+        Assert.Contains("Loc.BoardLabel(sensors, boardSetup?.Status)", view);
+        Assert.Contains("Loc.BoardSummary(sensors, status)", view);
+        Assert.Contains("Loc.BoardSummary(sensors, boardSetup.Status)", view);
+        Assert.DoesNotContain("主板温度未开启", Source("src/UniHub.UI/Loc.BoardSetup.cs"));
+    }
+
+    [Fact]
+    public void PortableCopyCanUseAnExistingService()
+    {
+        var snapshot = Sample(Temp("board.system"));
+        snapshot = snapshot with { Live = snapshot.Live! with { ServiceState = DaemonServiceState.Running } };
+        var sensors = UiPolicy.BoardTelemetry(snapshot, Now);
+        Assert.Equal(BoardSource.Service, sensors.Source);
+        Assert.Equal(Loc.BackgroundService, Loc.BoardLabel(sensors, PortableOffer with { Phase = Running, ServiceInstalled = true }));
+        Assert.False(sensors.ServiceWarning);
+    }
+
+    [Fact]
+    public void InstalledServiceWithoutBoardDataDoesNotPromptPortableUserToEnableItAgain()
+    {
+        var snapshot = Sample(Temp("nvme"));
+        snapshot = snapshot with { Live = snapshot.Live! with { ServiceState = DaemonServiceState.Running } };
+        var sensors = UiPolicy.BoardTelemetry(snapshot, Now);
+        Assert.Equal(Loc.SetupWaiting, Loc.BoardLabel(sensors, PortableOffer with { ServiceInstalled = true }));
+    }
+
+    [Theory]
+    [InlineData("cpu.tctl")]
+    [InlineData("tctl")]
+    [InlineData("cpu.tdie")]
+    [InlineData("cpu.pkg")]
+    [InlineData("cpu.ccd1")]
+    [InlineData("cpu.ccd.1.tdie")]
+    [InlineData("ccd.2")]
+    [InlineData("board.cpu.package")]
+    [InlineData("board.cpu.core")]
+    [InlineData("board.cpu.tdie")]
+    public void LocalCpuOnlyDoesNotPromiseBoardTemperature(string key)
+    {
+        var snapshot = Sample(Temp(key));
+        snapshot = snapshot with { Live = snapshot.Live! with { DaemonConnected = false } };
+        var sensors = UiPolicy.BoardTelemetry(snapshot, Now * 2);
+        Assert.Equal(BoardSource.Local, sensors.Source);
+        Assert.Equal(BoardSensorPresence.Cpu, sensors.Fresh);
+        Assert.Equal(Loc.SetupLocal, Loc.BoardLabel(sensors, PortableOffer));
+        Assert.Contains(Loc.SetupOnly.Format(Loc.SetupCpuTemp.Text), Loc.BoardSummary(sensors, PortableOffer));
+    }
+
+    [Theory]
+    [InlineData("board.temp1")]
+    [InlineData("board.temp.system")]
+    [InlineData("vrm.mos")]
+    [InlineData("board.ite.temp.1")]
+    [InlineData("board.auxtin.0")]
+    [InlineData("board.peci.0")]
+    [InlineData("board.cpu")]
+    [InlineData("motherboard.temperature")]
+    [InlineData("VRM")]
+    [InlineData("pch")]
+    [InlineData("chipset.temp")]
+    [InlineData("system1")]
+    public void BoardReadingsAreRecognizedWithoutCpu(string key)
+    {
+        var snapshot = Sample(Temp(key));
+        var sensors = UiPolicy.BoardTelemetry(snapshot, Now);
+        Assert.Equal(BoardSensorPresence.Board, sensors.Fresh);
+        Assert.Equal(key, Summary(snapshot)!.Key);
+        Assert.Contains(Loc.SetupOnly.Format(Loc.BoardTemperatures.Text), Loc.BoardSummary(sensors, PortableOffer));
+    }
+
+    [Theory]
+    [InlineData("fan.1", 0, false)]
+    [InlineData("fan.chipset", 500, false)]
+    [InlineData("board.fan1.rpm", 800, false)]
+    [InlineData("pump.1", 1800, true)]
+    public void SpeedsWithoutTemperatureIdentifyOnlyTheirOwnChannel(string key, int rpm, bool pump)
+    {
+        var snapshot = Sample(new Metric(key, "speed", rpm, "RPM", 0, rpm == 0 ? "0 RPM" : null));
+        var sensors = UiPolicy.BoardTelemetry(snapshot, Now);
+        Assert.Equal(pump ? BoardSensorPresence.Pump : BoardSensorPresence.Fan, sensors.Fresh);
+        Assert.Contains(Loc.SetupOnly.Format((pump ? Loc.SetupPumpSpeed : Loc.SetupSpeed).Text), Loc.BoardSummary(sensors, PortableOffer));
+        Assert.Null(Summary(snapshot));
+    }
+
+    [Theory]
+    [InlineData("nvme")]
+    [InlineData("nvme.1")]
+    [InlineData("nvmeWarning")]
+    [InlineData("nvmeCritical.1")]
+    [InlineData("ssd.temp")]
+    [InlineData("board.temp.nvme")]
+    [InlineData("board.tempWarning")]
+    [InlineData("board.temp.critical")]
+    [InlineData("cpu.tctl.threshold")]
+    [InlineData("cpu.ccd1Max")]
+    [InlineData("system.limit")]
+    [InlineData("gpu.temperature")]
+    [InlineData("board.chip")]
+    [InlineData("bios")]
+    [InlineData("ddr5")]
+    [InlineData("cpu.power", "W")]
+    [InlineData("package", "W")]
+    [InlineData("cpu.tctl", "W")]
+    [InlineData("fan.1", "%")]
+    [InlineData("fan.1.max", "RPM")]
+    [InlineData("gpu.fan", "RPM")]
+    [InlineData("nvme", "RPM")]
+    public void UnrelatedOrLimitValuesNeverCountAsSensorsOrSummary(string key, string unit = "°C")
+    {
+        var snapshot = Sample(Temp(key) with { Unit = unit });
+        var sensors = UiPolicy.BoardTelemetry(snapshot, Now);
+        Assert.Equal(BoardSource.None, sensors.Source);
+        Assert.False(sensors.HasReadings);
+        Assert.Null(Summary(snapshot));
+        Assert.Equal(Loc.SetupInstalledCopy, Loc.BoardLabel(sensors, PortableOffer));
+        Assert.Equal(Loc.SetupAvailable, Loc.BoardLabel(sensors, PortableOffer with { IsPortable = false }));
+        Assert.Equal(Loc.SetupWaiting, Loc.BoardLabel(sensors, PortableOffer with { Phase = Running }));
+    }
+
+    [Fact]
+    public void OutOfRangeOrFailedMeasurementsDoNotCount()
+    {
+        var snapshot = Sample(Temp("cpu.tctl") with { Status = "Unavailable" }, Temp("board.system") with { Value = 255 },
+            new("fan.1", "fan", 65535, "RPM", 0), new("pump.1", "pump", -1, "RPM", 0),
+            new("fan.2", "fan", 0, "RPM", 0, "Unavailable"));
+        Assert.Equal(BoardSource.None, UiPolicy.BoardTelemetry(snapshot, Now).Source);
+        Assert.Null(Summary(snapshot));
+    }
+
+    [Fact]
+    public void FailedBoardProbeDoesNotHideFreshCpuReadingInTheSameSlot()
+    {
+        var snapshot = Sample(Temp("cpu.tctl"), Temp("board.system") with { Status = "Unavailable" });
+        var board = snapshot.Devices["board"];
+        var slot = board.Capabilities[CapabilityId.Telemetry] with { Health = Health.Degraded };
+        board = board with { Capabilities = board.Capabilities.SetItem(CapabilityId.Telemetry, slot) };
+        snapshot = snapshot with { Devices = snapshot.Devices.SetItem(board.Id, board) };
+        Assert.Equal(BoardSensorPresence.Cpu, UiPolicy.BoardTelemetry(snapshot, Now).Fresh);
+        Assert.Equal("cpu.tctl", Summary(snapshot)!.Key);
+    }
+
+    [Theory]
+    [InlineData(false, HandleState.Acquired)]
+    [InlineData(true, HandleState.Maintenance)]
+    [InlineData(true, HandleState.Released)]
+    public void InactiveBoardCannotSupplyLiveSummary(bool connected, HandleState handle)
+    {
+        var snapshot = Sample(Temp("board.system"));
+        var board = snapshot.Devices["board"] with { Connected = connected, Handle = handle };
+        snapshot = snapshot with { Devices = snapshot.Devices.SetItem(board.Id, board) };
+        Assert.Equal(BoardSource.Stale, UiPolicy.BoardTelemetry(snapshot, Now).Source);
+        Assert.Null(Summary(snapshot));
+    }
+
+    [Fact]
+    public void OtherCategoriesCannotSupplyBoardReadings()
+    {
+        var snapshot = Sample(Temp("cpu.tctl"), new("fan.1", "fan", 1200, "RPM", 0));
+        var gpu = snapshot.Devices["board"] with { Category = DeviceCategory.Gpu };
+        snapshot = snapshot with { Devices = snapshot.Devices.SetItem(gpu.Id, gpu) };
+        Assert.Equal(BoardSource.None, UiPolicy.BoardTelemetry(snapshot, Now).Source);
+        Assert.Equal(42.6m, Summary(snapshot)!.Value);
+    }
+
+    [Fact]
+    public void FocusPrefersCpuThenBoardAndSkipsDrivesAndThresholds()
+    {
+        var readings = new[] { Temp("nvmeWarning"), Temp("nvme"), Temp("cpu.tctl.max"), Temp("board.system") };
+        Assert.Equal("board.system", Summary(Sample(readings))!.Key);
+        Assert.Equal("cpu.pkg", Summary(Sample([.. readings, Temp("cpu.pkg")]))!.Key);
+        var full = Sample([.. readings, Temp("cpu.ccd1"), Temp("cpu.tctl"), new("fan.1", "fan", 700, "RPM", 0)]);
+        Assert.Equal("cpu.tctl", Summary(full)!.Key);
+        var sensors = UiPolicy.BoardTelemetry(full, Now);
+        Assert.Equal(BoardSensorPresence.Cpu | BoardSensorPresence.Board | BoardSensorPresence.Fan, sensors.Fresh);
+        Assert.Contains("UiPolicy.SummaryTemperature(d, state.Live", Source("src/UniHub.UI/Focus.cs"));
+    }
+
+    [Fact]
+    public void StaleOrFutureDaemonSampleCannotBePresentedAsFresh()
+    {
+        var snapshot = Sample(Temp("cpu.tctl"));
+        var expiry = Now + 3 * TimeProvider.System.TimestampFrequency;
+        Assert.True(UiPolicy.BoardTelemetry(snapshot, expiry - TimeProvider.System.TimestampFrequency / 1000).HasReadings);
+        foreach (var now in new[] { expiry, Now - 1 })
+        {
+            var sensors = UiPolicy.BoardTelemetry(snapshot, now);
+            Assert.False(sensors.HasReadings);
+            Assert.Equal(Loc.SetupExpired, Loc.BoardLabel(sensors, PortableOffer));
+            Assert.Null(Summary(snapshot, now));
+        }
+    }
+
+    [Fact]
+    public void LostServiceKeepsCachedDataSeparateFromLocalReadingsAndRecovers()
+    {
+        var snapshot = Sample(Temp("board.temp"));
+        var offline = snapshot.Live! with { ServiceState = DaemonServiceState.Running, DaemonConnected = false };
+        var stale = snapshot with { Live = offline with { StaleSince = DateTimeOffset.UnixEpoch } };
+        var cached = UiPolicy.BoardTelemetry(stale, Now);
+        Assert.Equal(BoardSource.Stale, cached.Source);
+        Assert.True(cached.ServiceWarning);
+        Assert.Null(Summary(stale));
+        Assert.Equal(BoardSource.Disconnected, UiPolicy.BoardTelemetry(Sample() with { Live = stale.Live }, Now).Source);
+        var local = UiPolicy.BoardTelemetry(snapshot with { Live = offline }, Now);
+        Assert.Equal(BoardSource.Local, local.Source);
+        Assert.True(local.ServiceWarning);
+        var recovered = UiPolicy.BoardTelemetry(snapshot with { Live = offline with { DaemonConnected = true } }, Now);
+        Assert.Equal(BoardSource.Service, recovered.Source);
+        Assert.False(recovered.ServiceWarning);
+        Assert.Contains("if (sensors.ServiceWarning)", Source("src/UniHub.UI/MainWindow.BoardSetup.cs"));
+    }
+
+    [Fact]
+    public void UnchangedSetupStillRebuildsForAvailabilitySourceAndExpiryOnly()
+    {
+        var binder = new Binder();
+        var snapshot = Sample(Temp("nvme"));
+        var now = Now;
+        List<BoardSource> renders = [];
+        binder.Region(() => (PortableOffer, UiPolicy.BoardTelemetry(snapshot, now)),
+            () => renders.Add(UiPolicy.BoardTelemetry(snapshot, now).Source));
+        snapshot = Sample(Temp("cpu.tctl"));
+        binder.Refresh();
+        snapshot = Sample(Temp("cpu.tctl") with { Value = 50m });
+        binder.Refresh();
+        snapshot = Sample(Temp("board.system"));
+        binder.Refresh();
+        snapshot = snapshot with { Live = snapshot.Live! with { ServiceState = DaemonServiceState.Running } };
+        binder.Refresh();
+        now += 3 * TimeProvider.System.TimestampFrequency;
+        binder.Refresh();
+        Assert.Equal([BoardSource.None, BoardSource.Connected, BoardSource.Connected, BoardSource.Service, BoardSource.Stale], renders);
+        var view = Source("src/UniHub.UI/MainWindow.BoardSetup.cs");
+        Assert.Contains("Area(() => (page, boardSetup.Status, BoardState)", view);
+        Assert.Contains("Area(() => (boardSetup.Status, BoardState)", view);
+    }
+
+    [Theory]
+    [InlineData("portable", DaemonServiceState.NotInstalled)]
+    [InlineData("src/UniHub.Host/bin/Release", DaemonServiceState.Running)]
+    public async Task LiveTemperatureCannotAuthorizeInstallationOutsideProtectedRoot(string folder, DaemonServiceState driver)
+    {
+        var root = Path.GetFullPath("Program Files/UniHub");
+        var executable = Path.GetFullPath(Path.Combine(folder, "UniHub.Host.exe"));
+        var machine = new Machine
+        {
+            IsPortable = !ProtectedDeployment.AtLocation(executable, root, "UniHub.Host.exe"),
+            Observation = new(driver, true, true)
+        };
+        var status = await machine.Setup.RefreshAsync(default);
+        var sensors = UiPolicy.BoardTelemetry(Sample(Temp("cpu.tctl")), Now);
+        Assert.Equal(Loc.SetupConnected, Loc.BoardLabel(sensors, status));
+        Assert.True(status.IsPortable);
+        Assert.False(status.ServiceCanEnable);
+        await machine.Setup.PrepareAsync(machine, default);
+        await machine.Setup.InstallAsync(default);
+        await machine.Setup.EnableServiceAsync(default);
+        Assert.Equal((0, 0, 0), (machine.Downloads, machine.Installs, machine.Enables));
+    }
+
     [Fact]
     public void UpgradeRemovalDoesNotInheritAndRegistrationIsIdempotent()
     {
@@ -480,6 +770,8 @@ public sealed class BoardSetupTests
         Assert.Contains("Official", Loc.SetupRisk.Zh);
         Assert.Contains("Unrestricted", Loc.SetupRisk.En);
         Assert.Contains("个别游戏平台可能要求更新或停用它", Loc.SetupRisk.Zh);
-        Assert.Contains("主板温度需要安装版", Loc.SetupPortable.Zh);
+        Assert.Contains("在应用内安装驱动和启用后台服务", Loc.SetupPortable.Zh);
+        Assert.Contains("display existing readings", Loc.SetupPortable.En);
+        Assert.Contains("!ReadOnly && !s.IsPortable && s.Benefit != BoardBenefit.None", view);
     }
 }

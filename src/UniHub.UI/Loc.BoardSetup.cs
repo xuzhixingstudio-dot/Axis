@@ -5,8 +5,16 @@ namespace UniHub.UI;
 internal static partial class Loc
 {
     internal static readonly Entry SetupTitle = new("主板与处理器温度", "Board and CPU sensors");
-    internal static readonly Entry SetupOff = new("主板温度未开启", "Board temperature is off");
-    internal static readonly Entry SetupPortable = new("主板温度需要安装版。请使用安装版执一，也可查看 PawnIO 官网。", "Board sensors require an installed copy of Axis. You can also visit PawnIO’s website.");
+    internal static readonly Entry SetupAvailable = new("可开启主板与处理器监测", "Board and CPU monitoring available");
+    internal static readonly Entry SetupInstalledCopy = new("使用安装版可启用后台服务", "Install Axis to enable the background service");
+    internal static readonly Entry SetupPortable = new("便携版和本地编译版可以显示已有读数。如需在应用内安装驱动和启用后台服务，请使用安装版执一。", "Portable and local builds can display existing readings. Use the installed version of Axis to install the driver and enable the background service from the app.");
+    internal static readonly Entry SetupConnected = new("传感器已连接", "Sensors connected");
+    internal static readonly Entry SetupLocal = new("本地读数", "Local readings");
+    internal static readonly Entry SetupExpired = new("读数已过期", "Readings out of date");
+    internal static readonly Entry SetupDisconnected = new("连接中断", "Connection lost");
+    internal static readonly Entry SetupWaiting = new("暂无传感器读数", "No sensor readings yet");
+    internal static readonly Entry SetupOnly = new("仅{0}可用", "Only {0} available");
+    internal static readonly Entry SetupPumpSpeed = new("水泵转速", "Pump speed");
     internal static readonly Entry SetupNone = new("未发现可增加的读数，无需安装。", "No additional readings expected. No installation needed.");
     internal static readonly Entry SetupOffer = new("安装 PawnIO 后可启用后台服务。其他功能可以照常使用。", "Install PawnIO, then enable the service. Other features work independently.");
     internal static readonly Entry SetupServiceOffer = new("驱动已运行，还需启用后台服务。", "The driver is running. Enable the background service next.");
@@ -38,6 +46,36 @@ internal static partial class Loc
 
     internal static bool SetupAttention(DaemonServiceState state, bool connected) =>
         state == DaemonServiceState.Stopped || state != DaemonServiceState.NotInstalled && !connected;
+
+    internal static Entry BoardLabel(BoardTelemetryState sensors, BoardSetupStatus? setup) => sensors.Source switch
+    {
+        BoardSource.Service => BackgroundService,
+        BoardSource.Connected => SetupConnected,
+        BoardSource.Local => SetupLocal,
+        BoardSource.Stale => SetupExpired,
+        BoardSource.Disconnected => SetupDisconnected,
+        _ => setup?.Phase switch
+        {
+            BoardSetupPhase.Offer when setup.IsPortable && setup.ServiceInstalled => SetupWaiting,
+            BoardSetupPhase.Offer => setup.IsPortable ? SetupInstalledCopy : SetupAvailable,
+            // An earlier setup check cannot confirm that the current snapshot still has readings.
+            null or BoardSetupPhase.Running or BoardSetupPhase.NoReadings or BoardSetupPhase.NoBenefit => SetupWaiting,
+            _ => SetupMessage(setup)
+        }
+    };
+
+    internal static string BoardSummary(BoardTelemetryState sensors, BoardSetupStatus setup)
+    {
+        var label = BoardLabel(sensors, setup).Text;
+        if (!sensors.HasReadings) return label;
+        List<string> available = [];
+        if (sensors.Fresh.HasFlag(BoardSensorPresence.Cpu)) available.Add(SetupCpuTemp.Text);
+        if (sensors.Fresh.HasFlag(BoardSensorPresence.Board)) available.Add(BoardTemperatures.Text);
+        if (sensors.Fresh.HasFlag(BoardSensorPresence.Fan)) available.Add(SetupSpeed.Text);
+        if (sensors.Fresh.HasFlag(BoardSensorPresence.Pump)) available.Add(SetupPumpSpeed.Text);
+        var detail = available.Count == 1 ? SetupOnly.Format(available[0]) : string.Join(English ? ", " : "、", available);
+        return $"{label} · {detail}";
+    }
 
     internal static Entry SetupMessage(BoardSetupStatus status) => status.Phase switch
     {

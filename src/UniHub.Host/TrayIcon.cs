@@ -1,4 +1,7 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.UI.Dispatching;
+using UniHub.Core;
 using UniHub.UI;
 
 namespace UniHub.Host;
@@ -7,23 +10,37 @@ namespace UniHub.Host;
 internal sealed class TrayIcon : IDisposable
 {
     private const uint Callback = 0x8000 + 0x315, IconId = 1;
-    private const uint Add = 0, Modify = 1, Delete = 2, NcDestroy = 0x82;
+    private enum ShellOperation : uint { NIM_ADD, NIM_MODIFY, NIM_DELETE }
+    private const uint NcDestroy = 0x82;
     private const uint SettingChange = 0x001A, DpiChanged = 0x02E0;
     private const uint LeftUp = 0x202, LeftDoubleClick = 0x203, RightUp = 0x205;
     private static readonly SubclassProc Procedure = WindowProc;
-    private readonly uint taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
+    private readonly uint taskbarCreated;
+    private readonly TrayRegistrationState registration;
+    private readonly DispatcherQueue dispatcher;
+    private bool sharedIcon;
     private readonly Action open, toggleHud, exit;
     private readonly int ownerThread = Environment.CurrentManagedThreadId;
     private IconData data;
     private GCHandle root;
     private bool disposed;
 
+    public bool IsRegistered => registration.IsRegistered;
+    public TrayRegistrationDiagnostics Diagnostics => registration.Diagnostics;
+    public void OnWake() => registration.OnWake();
+
     public TrayIcon(nint hwnd, Action open, Action toggleHud, Action exit)
     {
+        Trace.TraceInformation($"Tray stage=init hwnd=0x{hwnd:X} id={IconId}");
         if (hwnd == 0) throw new InvalidOperationException("Tray window unavailable.");
         this.open = open;
         this.toggleHud = toggleHud;
         this.exit = exit;
+        dispatcher = DispatcherQueue.GetForCurrentThread();
+        registration = new(TryAdd, ScheduleRetry);
+        taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
+        if (taskbarCreated == 0)
+            Trace.TraceWarning($"Tray stage=TaskbarCreated error={Marshal.GetLastPInvokeError()}");
         data = new()
         {
             Size = (uint)Marshal.SizeOf<IconData>(),
@@ -31,64 +48,119 @@ internal sealed class TrayIcon : IDisposable
             Id = IconId,
             Flags = 1 | 2 | 4, // NIF_MESSAGE | NIF_ICON | NIF_TIP
             Message = Callback,
-            Icon = LoadTrayIcon(),
             Tip = TrayLabels.Tip
         };
-        if (data.Icon == 0) throw new InvalidOperationException("Tray icon unavailable.");
         root = GCHandle.Alloc(this);
         if (!SetWindowSubclass(hwnd, Procedure, IconId, GCHandle.ToIntPtr(root)))
         {
-            DestroyIcon(data.Icon);
+            var error = Marshal.GetLastPInvokeError();
             root.Free();
-            throw new InvalidOperationException("Cannot subclass the tray owner.");
+            throw new InvalidOperationException($"Tray stage=subclass hwnd=0x{hwnd:X} success=false errorHint={error}");
         }
-        if (!Shell_NotifyIconW(Add, ref data))
-        {
-            Dispose();
-            throw new InvalidOperationException($"Cannot add {data.Tip} to the notification area.");
-        }
+        Trace.TraceInformation($"Tray stage=subclass hwnd=0x{hwnd:X} success=true");
+        registration.Start();
     }
 
-    private static nint LoadTrayIcon()
+    private (bool Success, int ErrorHint) TryAdd()
+    {
+        // Even if the system resource is temporarily unavailable, keep the hook and retry.
+        if (data.Icon == 0) (data.Icon, sharedIcon) = LoadTrayIcon();
+        return data.Icon == 0 ? (false, 0) : Notify(ShellOperation.NIM_ADD);
+    }
+
+    private Action ScheduleRetry(TimeSpan interval, Action retry)
+    {
+        var timer = dispatcher.CreateTimer();
+        timer.IsRepeating = false;
+        timer.Interval = interval;
+        void Tick(DispatcherQueueTimer sender, object args)
+        {
+            sender.Tick -= Tick;
+            retry();
+        }
+        timer.Tick += Tick;
+        timer.Start();
+        return () =>
+        {
+            timer.Stop();
+            timer.Tick -= Tick;
+        };
+    }
+
+    private (bool Success, int ErrorHint) Notify(ShellOperation operation)
+    {
+        var attempt = Diagnostics;
+        var success = Shell_NotifyIconW(operation, ref data);
+        // Shell does not guarantee a meaningful last error. Only its BOOL decides registration.
+        var hint = success ? 0 : Marshal.GetLastPInvokeError();
+        var summary = $"Tray stage=shell hwnd=0x{data.Window:X} operation={operation} trigger={attempt.Trigger} attempt={attempt.Attempt} success={success}";
+        if (success) Trace.TraceInformation(summary);
+        else Trace.TraceWarning($"{summary} errorHint={hint}");
+        return (success, hint);
+    }
+
+    private static (nint Handle, bool Shared) LoadTrayIcon()
     {
         // Explorer's taskbar can be light while the application is dark, and vice versa.
         const string key = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
         const uint imageIcon = 1, loadFromFile = 0x10;
         var size = GetSystemMetrics(49); // SM_CXSMICON
-        nint Load(string file) => LoadImageW(0, Path.Combine(AppContext.BaseDirectory, "assets", "brand", file),
-            imageIcon, size, size, loadFromFile);
+        // Log known resource names only, never the installation directory or process path.
+        static nint Loaded(nint icon, string source)
+        {
+            var error = icon == 0 ? Marshal.GetLastPInvokeError() : 0;
+            if (icon == 0) Trace.TraceWarning($"Tray stage=icon source={source} success=false errorHint={error}");
+            else Trace.TraceInformation($"Tray stage=icon source={source} success=true");
+            return icon;
+        }
+        nint Load(string file)
+        {
+            var source = $"assets/brand/{file}";
+            var icon = LoadImageW(0, Path.Combine(AppContext.BaseDirectory, "assets", "brand", file),
+                imageIcon, size, size, loadFromFile);
+            return Loaded(icon, source);
+        }
         try
         {
             if (Microsoft.Win32.Registry.GetValue(key, "SystemUsesLightTheme", null) is int light)
             {
                 var icon = Load(light == 0 ? "axis-tray-dark.ico" : "axis-tray-light.ico");
-                if (icon != 0) return icon;
+                if (icon != 0) return (icon, false);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            System.Diagnostics.Trace.TraceWarning("Taskbar theme unavailable: {0}", ex.Message);
+            Trace.TraceWarning("Tray stage=theme unavailable={0}", ex.GetType().Name);
         }
         var app = Load("axis.ico");
-        if (app == 0 && Environment.ProcessPath is { } exe)
-            ExtractIconExW(exe, 0, 0, out app, 1);
-        return app;
+        if (app != 0) return (app, false);
+        if (Environment.ProcessPath is { } exe)
+        {
+            var count = ExtractIconExW(exe, 0, 0, out app, 1);
+            if (Loaded(count == 1 ? app : 0, "embedded") != 0) return (app, false);
+        }
+        const int idiApplication = 32512;
+        return (Loaded(LoadIconW(0, idiApplication), "IDI_APPLICATION"), true);
     }
 
-    private void RefreshIcon(uint operation)
+    private void ReleaseIcon()
     {
-        var previous = data.Icon;
-        var next = LoadTrayIcon();
-        if (next != 0) data.Icon = next;
-        if (Shell_NotifyIconW(operation, ref data))
+        // LoadIconW returns a shared system resource. Only file/executable icons are owned.
+        if (!sharedIcon && data.Icon != 0 && !DestroyIcon(data.Icon))
+            Trace.TraceWarning($"Tray stage=DestroyIcon error={Marshal.GetLastPInvokeError()}");
+    }
+
+    private void RefreshIcon(bool rebuilding)
+    {
+        var (icon, shared) = LoadTrayIcon();
+        if (icon != 0)
         {
-            if (next != 0) DestroyIcon(previous);
+            ReleaseIcon();
+            data.Icon = icon;
+            sharedIcon = shared;
         }
-        else
-        {
-            data.Icon = previous;
-            if (next != 0) DestroyIcon(next);
-        }
+        if (rebuilding) registration.OnTaskbarCreated();
+        else if (IsRegistered) Notify(ShellOperation.NIM_MODIFY);
     }
 
     private static nint WindowProc(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nint reference)
@@ -96,7 +168,12 @@ internal sealed class TrayIcon : IDisposable
         var tray = (TrayIcon)GCHandle.FromIntPtr(reference).Target!;
         try
         {
-            if (message == NcDestroy) tray.Dispose();
+            if (message == NcDestroy)
+            {
+                tray.Dispose();
+                // If removal failed earlier, the destroyed HWND can no longer invoke this hook.
+                if (tray.root.IsAllocated) tray.root.Free();
+            }
             else if (!tray.disposed && message == Callback && wParam == IconId)
             {
                 switch ((uint)lParam)
@@ -108,14 +185,14 @@ internal sealed class TrayIcon : IDisposable
                 return 0;
             }
             else if (!tray.disposed && message == tray.taskbarCreated && message != 0)
-                tray.RefreshIcon(Add);
+                tray.RefreshIcon(rebuilding: true);
             else if (!tray.disposed && message is SettingChange or DpiChanged)
-                tray.RefreshIcon(Modify);
+                tray.RefreshIcon(rebuilding: false);
         }
         catch (Exception ex)
         {
             // Do not unwind a managed callback through comctl32.
-            System.Diagnostics.Trace.TraceError("Tray callback failed: {0}", ex);
+            Trace.TraceError("Tray callback failed: {0}", ex.GetType().Name);
         }
         return DefSubclassProc(hwnd, message, wParam, lParam);
     }
@@ -124,8 +201,7 @@ internal sealed class TrayIcon : IDisposable
     {
         if (disposed) return;
         data.Tip = TrayLabels.Tip;
-        if (!Shell_NotifyIconW(Modify, ref data))
-            System.Diagnostics.Trace.TraceError("Cannot update tray tooltip.");
+        if (IsRegistered) Notify(ShellOperation.NIM_MODIFY);
     }
 
     private void ShowMenu()
@@ -160,9 +236,12 @@ internal sealed class TrayIcon : IDisposable
         if (Environment.CurrentManagedThreadId != ownerThread)
             throw new InvalidOperationException("Dispose on the window thread.");
         disposed = true;
-        Shell_NotifyIconW(Delete, ref data);
-        DestroyIcon(data.Icon);
+        var registered = IsRegistered;
+        registration.Dispose();
+        if (registered) Notify(ShellOperation.NIM_DELETE);
+        ReleaseIcon();
         if (RemoveWindowSubclass(data.Window, Procedure, IconId)) root.Free();
+        else Trace.TraceWarning($"Tray stage=RemoveWindowSubclass errorHint={Marshal.GetLastPInvokeError()}");
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -187,23 +266,25 @@ internal sealed class TrayIcon : IDisposable
 
     private delegate nint SubclassProc(nint hwnd, uint msg, nuint w, nint l, nuint id, nint reference);
 
-    [DllImport("comctl32.dll")]
+    [DllImport("comctl32.dll", SetLastError = true)]
     private static extern bool SetWindowSubclass(nint hwnd, SubclassProc proc, nuint id, nint reference);
-    [DllImport("comctl32.dll")]
+    [DllImport("comctl32.dll", SetLastError = true)]
     private static extern bool RemoveWindowSubclass(nint hwnd, SubclassProc proc, nuint id);
     [DllImport("comctl32.dll")]
     private static extern nint DefSubclassProc(nint hwnd, uint msg, nuint w, nint l);
-    [DllImport("shell32.dll", ExactSpelling = true)]
-    private static extern bool Shell_NotifyIconW(uint operation, ref IconData data);
-    [DllImport("shell32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    [DllImport("shell32.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern bool Shell_NotifyIconW(ShellOperation operation, ref IconData data);
+    [DllImport("shell32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern uint ExtractIconExW(string file, int index, nint large, out nint small, uint count);
-    [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern nint LoadImageW(nint instance, string name, uint type, int width, int height, uint flags);
+    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern nint LoadIconW(nint instance, nint name);
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int index);
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", SetLastError = true)]
     private static extern bool DestroyIcon(nint icon);
-    [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern uint RegisterWindowMessageW(string name);
     [DllImport("user32.dll")]
     private static extern nint CreatePopupMenu();

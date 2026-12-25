@@ -7,11 +7,15 @@ public sealed partial class MainWindow
     Task<BoardSetupStatus>? firstBoardCheck;
     readonly CancellationTokenSource boardLifetime = new();
 
+    BoardTelemetryState BoardState => UiPolicy.BoardTelemetry(state, TimeProvider.System.GetTimestamp());
     bool ServiceNeedsAttention => Unified && Loc.SetupAttention(state.Live!.ServiceState, state.Live.DaemonConnected);
-    (string, string) Source() => ReadOnly ? (Loc.ReadOnlyMode.Text, P.Muted) :
-        Unified && state.Live!.ServiceState == DaemonServiceState.NotInstalled ? (Loc.SetupOff.Text, P.Muted) :
-        ServiceNeedsAttention ? (Loc.ServiceOffline.Text, Amber) :
-        Unified ? (Loc.Service.Text, Mint) : (Loc.Simulated.Text, P.Muted);
+    static string BoardColor(BoardTelemetryState sensors) => sensors.Warning ? Amber : sensors.HasReadings ? Slate : P.Muted;
+    (string, string) Source()
+    {
+        if (!Unified) return (ReadOnly ? Loc.ReadOnlyMode.Text : Loc.Simulated.Text, P.Muted);
+        var sensors = BoardState;
+        return (Loc.BoardLabel(sensors, boardSetup?.Status).Text, sensors.HasReadings ? Mint : BoardColor(sensors));
+    }
 
     void BuildBoardSetupEntry(StackPanel menu, Flyout flyout)
     {
@@ -31,15 +35,16 @@ public sealed partial class MainWindow
             };
             firstBoardCheck = boardSetup.RefreshAsync(boardLifetime.Token);
         }
-        list.Children.Add(Area(() => (page, boardSetup.Status.Phase, boardSetup.Status.Benefit, ServiceNeedsAttention), () =>
+        list.Children.Add(Area(() => (page, boardSetup.Status, BoardState), () =>
         {
             var status = boardSetup.Status;
-            if (page != "desk" || status.Benefit == BoardBenefit.None || status.Phase == Running && !ServiceNeedsAttention)
+            var sensors = BoardState;
+            if (page != "desk" || !sensors.Warning && (status.Benefit == BoardBenefit.None ||
+                status.Phase == Running && sensors.Source == BoardSource.Service))
                 return new Border { Visibility = Visibility.Collapsed };
-            var label = ServiceNeedsAttention ? Loc.ServiceOffline.Text : status.Phase == Offer ?
-                Loc.SetupOff.Text : Loc.SetupMessage(status).Text;
-            var color = ServiceNeedsAttention ? Amber : P.Muted;
-            var ring = new Border { Width = 9, Height = 9, CornerRadius = new(5), BorderThickness = new(1.5), BorderBrush = B(color) };
+            var label = Loc.BoardSummary(sensors, status);
+            var color = BoardColor(sensors);
+            var ring = new Border { Width = 9, Height = 9, CornerRadius = new(5), BorderThickness = new(1.5), BorderBrush = B(sensors.HasReadings ? Mint : color) };
             var button = Btn(H(8, ring, T(label, FSmall, color)), OpenBoardSetupSheet, CardFill, height: 28);
             button.HorizontalAlignment = HorizontalAlignment.Left;
             NameOf(button, label);
@@ -50,11 +55,12 @@ public sealed partial class MainWindow
     void BuildBoardSetupDiagnostics(StackPanel channels)
     {
         if (boardSetup == null || !Unified) return;
-        channels.Children.Add(Area(() => (boardSetup.Status, ServiceNeedsAttention), () =>
+        channels.Children.Add(Area(() => (boardSetup.Status, BoardState), () =>
         {
-            var s = boardSetup.Status;
-            var label = ServiceNeedsAttention ? Loc.ServiceOffline : s.Phase == Offer ? Loc.SetupOff : Loc.SetupMessage(s);
-            return Columns(10, (1, Wrap(label.Text, FSmall, ServiceNeedsAttention ? Amber : P.Muted)),
+            var sensors = BoardState;
+            var messages = V(4, Wrap(Loc.BoardSummary(sensors, boardSetup.Status), FSmall, BoardColor(sensors)));
+            if (sensors.ServiceWarning) messages.Children.Add(Wrap(Loc.ServiceOffline.Text, FSmall, Amber));
+            return Columns(10, (1, messages),
                 (0, Btn(Loc.SetupTitle.Text, OpenBoardSetupSheet, height: 28)));
         }));
     }

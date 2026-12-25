@@ -1,11 +1,100 @@
+using System.Text.RegularExpressions;
 using UniHub.Shared;
 
 namespace UniHub.UI;
 
 internal enum Accessory { Other, Lighting, Keys, Cooler, Panel }
 
+[Flags]
+internal enum BoardSensorPresence { None = 0, Cpu = 1, Board = 2, Fan = 4, Pump = 8 }
+internal enum BoardSource { None, Service, Connected, Local, Stale, Disconnected }
+internal readonly record struct BoardTelemetryState(BoardSource Source, BoardSensorPresence Fresh, bool ServiceWarning)
+{
+    internal bool HasReadings => Fresh != BoardSensorPresence.None;
+    internal bool Warning => Source is BoardSource.Stale or BoardSource.Disconnected;
+}
+
 internal static class UiPolicy
 {
+    // Match complete channel IDs, never translated labels or the first value with a matching unit.
+    // Anchoring also excludes limits, drive sensors and GPU channels nested under a board prefix.
+    const RegexOptions SensorOptions = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+    static readonly Regex CpuTemperature = new(
+        @"\A(?:(?:cpu\.)?(?:tctl|tdie|ccd\.?[0-9]+(?:\.tdie)?)|cpu\.(?:pkg|package|core)|board\.cpu\.(?:tdie|package|core))\z", SensorOptions);
+    static readonly Regex BoardTemperature = new(
+        @"\A(?:board\.(?:temp(?:erature)?|ite\.temp|cpu|aux|auxtin|peci)|" +
+        @"(?:board\.(?:temp\.)?)?(?:motherboard|vrm(?:\.mos)?|pch|chipset|system)(?:\.?temp(?:erature)?)?)(?:\.?[0-9]+)?\z", SensorOptions);
+    static readonly Regex BoardSpeed = new(
+        @"\A(?:(?:board|cpu|system|chassis)\.)?(fan|pump)(?:\.?[0-9]+|\.chipset|\.ez)?(?:\.?rpm)?\z", SensorOptions);
+
+    static BoardSensorPresence Sensor(Metric metric)
+    {
+        if (metric.Unit is "°C" or "C" && metric.Value is > -30 and < 125 && string.IsNullOrEmpty(metric.Status))
+        {
+            if (CpuTemperature.IsMatch(metric.Key)) return BoardSensorPresence.Cpu;
+            if (BoardTemperature.IsMatch(metric.Key)) return BoardSensorPresence.Board;
+        }
+        // Zero is a measured speed too. Some adapters annotate it with a stopped-fan status.
+        if (string.Equals(metric.Unit, "RPM", StringComparison.OrdinalIgnoreCase) && metric.Value is >= 0 and < 65535 &&
+            (string.IsNullOrEmpty(metric.Status) || metric.Value == 0 && metric.Status.StartsWith("0 RPM", StringComparison.Ordinal)) &&
+            BoardSpeed.Match(metric.Key) is { Success: true } match)
+            return match.Groups[1].Value.Equals("pump", StringComparison.OrdinalIgnoreCase) ? BoardSensorPresence.Pump : BoardSensorPresence.Fan;
+        return BoardSensorPresence.None;
+    }
+
+    // Only the background collector stamps Samples with a monotonic timestamp.
+    // Local adapters and the sandbox use a sample counter instead.
+    static bool Stale(Device device, Telemetry data, LiveStatus? live, long now) =>
+        !device.Connected || device.Handle != HandleState.Acquired || live?.StaleSince != null ||
+        live?.DaemonConnected == true && (data.Samples <= 0 || data.Samples > now ||
+            TimeProvider.System.GetElapsedTime(data.Samples, now) >= TimeSpan.FromSeconds(3));
+
+    internal static BoardTelemetryState BoardTelemetry(HubSnapshot snapshot, long now)
+    {
+        var live = snapshot.Live;
+        bool warning = live != null && Loc.SetupAttention(live.ServiceState, live.DaemonConnected);
+        var fresh = BoardSensorPresence.None;
+        bool cached = false;
+        foreach (var device in snapshot.Devices.Values)
+        {
+            if (device.Category != DeviceCategory.System || device.Find<Telemetry>() is not { Metrics.IsDefaultOrEmpty: false } data) continue;
+            // A failed probe can degrade the entire slot while another sensor still reports valid data.
+            var found = BoardSensorPresence.None;
+            foreach (var metric in data.Metrics) found |= Sensor(metric);
+            if (Stale(device, data, live, now)) cached |= found != BoardSensorPresence.None;
+            else fresh |= found;
+        }
+        var source = fresh != BoardSensorPresence.None ? live switch
+        {
+            { DaemonConnected: true, ServiceState: DaemonServiceState.Running } => BoardSource.Service,
+            { DaemonConnected: true } => BoardSource.Connected,
+            _ => BoardSource.Local
+        } : cached ? BoardSource.Stale : warning ? BoardSource.Disconnected : BoardSource.None;
+        return new(source, fresh, warning);
+    }
+
+    internal static Metric? SummaryTemperature(Device device, LiveStatus? live, long now)
+    {
+        if (device.Find<Telemetry>() is not { Metrics.IsDefaultOrEmpty: false } data) return null;
+        if (device.Category != DeviceCategory.System) return data.Metrics.FirstOrDefault(m => m.Unit == "°C");
+        if (Stale(device, data, live, now)) return null;
+        Metric? cpu = null, board = null;
+        foreach (var metric in data.Metrics)
+        {
+            switch (Sensor(metric))
+            {
+                case BoardSensorPresence.Cpu:
+                    if (metric.Key is "cpu.tctl" or "tctl") return metric;
+                    cpu ??= metric;
+                    break;
+                case BoardSensorPresence.Board:
+                    board ??= metric;
+                    break;
+            }
+        }
+        return cpu ?? board;
+    }
+
     internal static bool TelemetryOnlyGpu(Device d) => d.Category == DeviceCategory.Gpu &&
         d.Find<Telemetry>() != null && d.Find<FanCurve>() == null && d.Find<GpuPowerLimit>() == null;
 

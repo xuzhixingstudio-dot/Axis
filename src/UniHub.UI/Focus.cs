@@ -30,7 +30,7 @@ public sealed partial class MainWindow
     {
         if (d.Find<Battery>() is { } battery) return battery.Percent + "%";
         if (d.Find<PollingRate>() is { } rate) return rate.Hz + " Hz";
-        if (d.Find<Telemetry>()?.Metrics.FirstOrDefault(m => m.Unit == "°C") is { } metric) return Number(metric) + "°";
+        if (UiPolicy.SummaryTemperature(d, state.Live, TimeProvider.System.GetTimestamp()) is { } metric) return Number(metric) + "°";
         if (Unified && d.Category == DeviceCategory.Keyboard) return d.Connected ? "USB" : Loc.Offline.Text;
         var screen = OutputOf(d);
         return screen == null ? "" : screen.Width == 0 ? Loc.Inactive.Text : screen.Hz > 0 ? screen.Hz + " Hz" : "";

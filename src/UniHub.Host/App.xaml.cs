@@ -33,7 +33,7 @@ public partial class App : Application
         if (WindowLifecycle.NeedsInstance(mode.Desk(), screenshot != null))
         {
             var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-            try { instance = new(() => dispatcher.TryEnqueue(Restore)); }
+            try { instance = new(() => dispatcher.TryEnqueue(Wake)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
             {
                 System.Diagnostics.Trace.TraceError("Instance guard: {0}", e.Message);
@@ -50,6 +50,13 @@ public partial class App : Application
             }
         }
         OpenDesk(mode, screenshot, LaunchOptions.Minimized(Environment.GetCommandLineArgs()));
+    }
+
+    void Wake()
+    {
+        if (exiting || main == null) return;
+        Restore();
+        if (tray is { IsRegistered: false }) tray.OnWake();
     }
 
     void Restore()
@@ -107,8 +114,7 @@ public partial class App : Application
         window.LeaveApproved += next =>
         {
             lease?.Dispose();
-            tray?.Dispose();
-            tray = null;
+            DisposeTray();
             floating?.Close();
             if (next != null && screenshot == null)
                 OpenDesk(LaunchOptions.FromDesk(next.Value), minimized: !window.AppWindow.IsVisible ||
@@ -120,7 +126,11 @@ public partial class App : Application
         catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Using embedded window icon: {0}", ex.Message); }
         if (screenshot == null)
         {
-            try { tray = new TrayIcon(hwnd, Restore, window.ToggleBattery, window.RequestClose); }
+            try
+            {
+                tray = new TrayIcon(hwnd, Restore, window.ToggleBattery, window.RequestClose);
+                minimized = TrayRegistrationState.CanStartHidden(minimized, tray.IsRegistered);
+            }
             catch (InvalidOperationException e) { System.Diagnostics.Trace.TraceError(e.Message); }
         }
         else window.Content.IsHitTestVisible = false;
@@ -339,12 +349,19 @@ public partial class App : Application
         persistence.TrySaveTheme(next);
     }
 
+    void DisposeTray()
+    {
+        var previous = tray;
+        tray = null;
+        previous?.Dispose();
+    }
+
     void Cleanup()
     {
         if (exiting) return;
         exiting = true;
         instance?.Dispose();
-        tray?.Dispose();
+        DisposeTray();
         floating?.Close();
     }
 
