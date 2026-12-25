@@ -6,7 +6,7 @@ namespace UniHub.Adapter.Session.Tests;
 
 public sealed class SceneRuleStoreTests : IDisposable
 {
-    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("UniHub-SceneRules-");
+    private readonly DirectoryInfo root = TestDirectory.CreateRoot("UniHub-SceneRules-");
     private string DirectoryPath => Path.Combine(root.FullName, "UniHub");
     private string FilePath => Path.Combine(DirectoryPath, "scene-rules.json");
     private static readonly SessionReport Foreground = new(SessionEventKind.Foreground, 42);
@@ -122,8 +122,7 @@ public sealed class SceneRuleStoreTests : IDisposable
     {
         var target = root.CreateSubdirectory("actual");
         var store = new SceneRuleStore(Path.Combine(DirectoryPath, "child"));
-        if (OperatingSystem.IsWindows()) CreateJunction(target);
-        else Directory.CreateSymbolicLink(DirectoryPath, target.FullName);
+        TestDirectory.CreateLink(DirectoryPath, target.FullName);
         try
         {
             Assert.Throws<UnauthorizedAccessException>(() => store.Load());
@@ -131,20 +130,6 @@ public sealed class SceneRuleStoreTests : IDisposable
             Assert.Empty(target.GetFileSystemInfos());
         }
         finally { Directory.Delete(DirectoryPath); }
-    }
-
-    private void CreateJunction(DirectoryInfo target)
-    {
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
-        {
-            UseShellExecute = false, CreateNoWindow = true,
-            ArgumentList = { "-NoProfile", "-NonInteractive", "-Command",
-                "New-Item -ItemType Junction -Path $env:RULE_LINK -Target $env:RULE_TARGET -ErrorAction Stop | Out-Null" },
-            Environment = { ["RULE_LINK"] = DirectoryPath, ["RULE_TARGET"] = target.FullName }
-        };
-        using var process = Process.Start(start)!;
-        Assert.True(process.WaitForExit(15000));
-        Assert.Equal(0, process.ExitCode);
     }
 
     public void Dispose() => root.Delete(recursive: true);

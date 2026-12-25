@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Time.Testing;
 
@@ -6,7 +5,7 @@ namespace UniHub.Core.Tests;
 
 public sealed class PersistenceTests : IDisposable
 {
-    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("UniHub-state-");
+    private readonly DirectoryInfo root = TestDirectory.CreateRoot("UniHub-state-");
     private string FilePath => Path.Combine(root.FullName, "state.json");
     private StatePersistence Open() => new(root.FullName);
     public void Dispose() => root.Delete(recursive: true);
@@ -138,21 +137,7 @@ public sealed class PersistenceTests : IDisposable
         var target = root.CreateSubdirectory("actual");
         var link = Path.Combine(root.FullName, "redirect");
         var store = new StatePersistence(Path.Combine(link, "child"));
-        if (OperatingSystem.IsWindows())
-        {
-            // Directory junctions need neither Developer Mode nor elevation.
-            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
-            {
-                UseShellExecute = false, CreateNoWindow = true,
-                ArgumentList = { "-NoProfile", "-NonInteractive", "-Command",
-                    "New-Item -ItemType Junction -Path $env:STATE_LINK -Target $env:STATE_TARGET -ErrorAction Stop | Out-Null" },
-                Environment = { ["STATE_LINK"] = link, ["STATE_TARGET"] = target.FullName }
-            };
-            using var process = Process.Start(start)!;
-            Assert.True(process.WaitForExit(15000));
-            Assert.Equal(0, process.ExitCode);
-        }
-        else Directory.CreateSymbolicLink(link, target.FullName);
+        TestDirectory.CreateLink(link, target.FullName);
         try
         {
             Assert.NotNull(store.Load().Diagnostic);

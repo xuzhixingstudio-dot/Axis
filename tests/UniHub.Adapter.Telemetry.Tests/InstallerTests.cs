@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
@@ -10,9 +9,62 @@ public sealed class InstallerTests : IDisposable
 {
     private readonly DirectoryInfo payload = Directory.CreateTempSubdirectory("UniHub package ");
 
-    private static string Recipe([CallerFilePath] string source = "") =>
-        File.ReadAllText(Path.GetFullPath("../../installer/UniHub.iss", Path.GetDirectoryName(source)!))
-            .ReplaceLineEndings("\n");
+    private static string Recipe() => ReadSource("installer/UniHub.iss");
+
+    private static string ReadSource(string file, [CallerFilePath] string source = "") =>
+        File.ReadAllText(Path.GetFullPath("../../" + file, Path.GetDirectoryName(source)!)).ReplaceLineEndings("\n");
+
+    [Fact]
+    public void BilingualRecipeAllowsAnExplicitLanguageFileAndDefaultsToTheCompilerCopy()
+    {
+        var recipe = Recipe();
+        Assert.Contains("#ifndef ChineseIslFile\n  #define ChineseIslFile \"compiler:Languages\\ChineseSimplified.isl\"\n#endif", recipe);
+        Assert.Contains("Name: \"english\"; MessagesFile: \"compiler:Default.isl\"", recipe);
+        Assert.Contains("Name: \"chinesesimp\"; MessagesFile: \"{#ChineseIslFile}\"", recipe);
+        var build = ReadSource("scripts/build-installer.ps1");
+        Assert.Contains(@"'Languages\ChineseSimplified.isl'", build);
+        Assert.Contains("throw \"Missing ChineseSimplified.isl", build);
+        Assert.Contains("& $compiler \"/DChineseIslFile=$ChineseIslPath\"", build);
+        Assert.Contains("if ($LASTEXITCODE -ne 0) { throw \"ISCC failed", build);
+    }
+
+    [Fact]
+    public void InstallerLanguageIsPinnedAndCheckedBeforeUseInBothWorkflows()
+    {
+        var helper = ReadSource("scripts/inno-setup.ps1");
+        Assert.Contains("https://raw.githubusercontent.com/jrsoftware/issrc/c2913c993858a781fcb455bac8b8949c1c366cb8/Files/Languages/Unofficial/ChineseSimplified.isl", helper);
+        Assert.Contains("$expected = '7D544B9BB1D142CFA11F2E5D3CC8ABE2E55F8E066C5124E3772675AA236E1278'", helper);
+        Assert.Contains("$path = Join-Path $DownloadDirectory", helper);
+        const string expected = """
+                    Invoke-WebRequest -Uri $uri -OutFile $path -ErrorAction Stop
+                }
+                $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash
+                if ($actual -ne $expected) { throw "ChineseSimplified.isl SHA-256 mismatch: expected $expected, got $actual" }
+                return $path
+            """;
+        var normalized = expected.ReplaceLineEndings("\n");
+        Assert.Contains(normalized, helper);
+        Assert.Equal(normalized, expected.ReplaceLineEndings("\r\n").ReplaceLineEndings("\n"));
+        foreach (var name in new[] { "ci", "release" })
+        {
+            var workflow = ReadSource($".github/workflows/{name}.yml");
+            Assert.Contains(". ./scripts/inno-setup.ps1\n" +
+                "          $isl = Get-VerifiedChineseIsl -Compiler (Find-InnoCompiler) -DownloadDirectory $env:RUNNER_TEMP\n" +
+                "          ./scripts/build-installer.ps1 -ChineseIslPath $isl", workflow);
+        }
+    }
+
+    [Fact]
+    public void ReleaseRequiresAnUnclaimedTagBeforeCreatingAssets()
+    {
+        var workflow = ReadSource(".github/workflows/release.yml");
+        var beforeCreate = workflow.Split("gh release create \"$tag\"");
+        Assert.Equal(2, beforeCreate.Length);
+        Assert.Contains("gh release view \"$tag\" --json isDraft", beforeCreate[0]);
+        Assert.Contains("throw \"A $kind already exists", beforeCreate[0]);
+        Assert.Contains("-ne 'release not found'", beforeCreate[0]);
+        Assert.DoesNotContain("--clobber", workflow);
+    }
 
     [Fact]
     public void StartMenuOffersLocalizedDemoWithoutChangingNormalLaunch()
@@ -82,7 +134,9 @@ public sealed class InstallerTests : IDisposable
             foreach (string suffix in new[] { ".exe", ".dll", ".runtimeconfig.json", ".deps.json" })
                 File.WriteAllText(Path.Combine(payload.FullName, name + suffix), "fixture");
         File.WriteAllText(Path.Combine(payload.FullName, "UniHub.Host.pri"), "fixture");
-        File.Copy(Assembly.Load("LibreHardwareMonitorLib").Location, Path.Combine(payload.FullName, "LibreHardwareMonitorLib.dll"));
+        // The gate checks the Windows x64 binary's bytes, including on ARM test hosts.
+        const string lhm = "LibreHardwareMonitorLib.dll";
+        File.Copy(Path.Combine(AppContext.BaseDirectory, lhm), Path.Combine(payload.FullName, lhm));
     }
 
     private void CopyDependencies([CallerFilePath] string source = "")

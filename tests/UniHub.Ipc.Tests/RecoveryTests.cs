@@ -60,27 +60,36 @@ public sealed class RecoveryTests
     public async Task SensorLoopAdvancesWhilePeripheralProbeRemainsBlocked()
     {
         int samples = 0;
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var again = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var release = new ManualResetEventSlim();
+        var hid = new BlockedProbe();
+        var again = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var hub = new TelemetryHub(new(new LiveSource("EC", () =>
         {
-            if (Interlocked.Increment(ref samples) == 2) again.TrySetResult();
-            return [Board(TimeProvider.System.GetTimestamp())];
+            long stamp = TimeProvider.System.GetTimestamp();
+            if (Interlocked.Increment(ref samples) >= 2 && hid.IsBlocked) again.TrySetResult(stamp);
+            return [Board(stamp)];
         })), new(new LiveSource("HID", () =>
         {
-            entered.TrySetResult();
-            release.Wait(TimeSpan.FromSeconds(6));
+            hid.Block();
             return [];
         })));
         hub.Start();
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
-            await again.Task.WaitAsync(TimeSpan.FromSeconds(2));
-            Assert.NotNull(ThermalRouter.Temperature(await hub.PullAsync(), "CPU Tctl"));
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await hid.Entered.WaitAsync(deadline.Token);
+            long stamp = await again.Task.WaitAsync(deadline.Token);
+            // The driver callback runs before TelemetryHub publishes the new snapshot.
+            var sample = ThermalRouter.Temperature(await hub.PullAsync(deadline.Token), "CPU Tctl");
+            while (sample is null || sample.Value.Time < stamp)
+            {
+                await Task.Delay(20, deadline.Token);
+                sample = ThermalRouter.Temperature(await hub.PullAsync(deadline.Token), "CPU Tctl");
+            }
+            Assert.NotNull(sample);
+            Assert.Equal(50u, sample.Value.Degrees);
+            Assert.True(hid.IsBlocked);
         }
-        finally { release.Set(); }
+        finally { hid.Release(); }
     }
 
     [Fact]

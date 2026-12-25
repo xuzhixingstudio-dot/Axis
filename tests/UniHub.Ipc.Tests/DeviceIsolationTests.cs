@@ -17,14 +17,13 @@ public sealed class DeviceIsolationTests
     [Fact]
     public async Task StalledDdcDoesNotOwnTheAudioOrConfirmationLane()
     {
-        using var release = new ManualResetEventSlim();
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ddc = new BlockedProbe();
         bool slow = false;
         using var rig = new LiveControlRig(configure: c => c with
         {
             ReadDdc = id =>
             {
-                if (slow) { entered.TrySetResult(); release.Wait(TimeSpan.FromSeconds(6)); }
+                if (slow) ddc.Block();
                 return c.ReadDdc(id);
             }
         });
@@ -34,16 +33,19 @@ public sealed class DeviceIsolationTests
         var poll = hub.PullAsync().AsTask();
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await ddc.Entered.WaitAsync(TimeSpan.FromSeconds(5));
             var write = await hub.ExecuteAsync(new Write("audio", new PatchEndpoint("speaker", 41)))
                 .AsTask().WaitAsync(TimeSpan.FromSeconds(1));
             Assert.True(write.Success);
             var confirm = await hub.ExecuteAsync(new ResolveDisplay(true)).AsTask().WaitAsync(TimeSpan.FromSeconds(1));
             Assert.True(confirm.Success);
             Assert.Null(confirm.State.DisplayConfirmationDeadline);
-            Assert.Contains("ddc", (await poll.WaitAsync(TimeSpan.FromSeconds(1))).Live!.Unavailable);
+            // The poll has its own inventory and device budgets. It must publish
+            // the missing lane without waiting for the native read to return.
+            Assert.Contains("ddc", (await poll.WaitAsync(TimeSpan.FromSeconds(5))).Live!.Unavailable);
+            Assert.True(ddc.IsBlocked);
         }
-        finally { release.Set(); }
+        finally { ddc.Release(); }
         var state = await hub.PullAsync();
         Assert.Equal(41, state.Devices["audio"].Find<AudioRouting>()!.Endpoints["speaker"].Volume);
         Assert.True(rig.Current.Screens["oled"].Hdr);

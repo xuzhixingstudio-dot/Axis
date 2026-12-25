@@ -69,7 +69,7 @@ jobs:
           AXIS_TEST_ROOT: ${{ runner.temp }}\axis-stduser
         run: ./scripts/ci-standard-user.ps1
 
-      - name: Package verified portable files and optional bilingual installer
+      - name: Package verified portable files and bilingual installer
         run: |
           ./scripts/publish-portable.ps1 -OutputDirectory temp/portable
           ./scripts/build-installer.ps1 -ValidateOnly temp/portable
@@ -80,22 +80,9 @@ jobs:
           [IO.Compression.ZipFile]::CreateFromDirectory($portable, "$out/Axis-$version-win-x64-portable.zip")
 
           # Keep the elevated helper and service scripts out of the portable archive.
-          $iscc = (Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue).Source
-          if (!$iscc) {
-            $iscc = @(${env:ProgramFiles(x86)}, $env:ProgramFiles, "$env:LOCALAPPDATA\Programs") |
-              ForEach-Object { Join-Path $_ 'Inno Setup 6\ISCC.exe' } |
-              Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-          }
-          if ($iscc) {
-            ./scripts/publish-portable.ps1 -OutputDirectory temp/installer -InstallerPayload
-            $payload = (Resolve-Path temp/installer).Path
-            $digest = (Get-FileHash -LiteralPath "$payload/UniHub.SetupHelper.sha256").Hash
-            & $iscc "/DPayloadDir=$payload" "/DSetupDigest=$digest" "/DAppVersion=$version" "/O$out" installer/UniHub.iss
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            if (!(Get-Item -LiteralPath "$out/Axis-Setup-$version.exe").Length) { throw 'Empty installer' }
-          } else {
-            Write-Warning 'Inno Setup not installed. Releasing the portable archive only.'
-          }
+          . ./scripts/inno-setup.ps1
+          $isl = Get-VerifiedChineseIsl -Compiler (Find-InnoCompiler) -DownloadDirectory $env:RUNNER_TEMP
+          ./scripts/build-installer.ps1 -ChineseIslPath $isl -AppVersion $version -OutputDirectory $out
 
       - name: Generate SHA256SUMS.txt
         run: |
@@ -110,8 +97,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRAFT: ${{ github.event_name == 'push' || inputs.draft }}
         run: |
+          $tag = $env:RELEASE_TAG
+          $existing = gh release view "$tag" --json isDraft 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            $kind = if (($existing | ConvertFrom-Json).isDraft) { 'draft' } else { 'published release' }
+            throw "A $kind already exists for $tag. Leaving it and its assets unchanged."
+          }
+          if (($existing -join "`n").Trim() -ne 'release not found') {
+            throw "Cannot verify release status for $tag. $existing"
+          }
           $assets = @(Get-ChildItem temp/release -File | ForEach-Object FullName)
           $options = @('--target', $env:GITHUB_SHA, '--title', "Axis (执一) $env:RELEASE_TAG", '--generate-notes')
           if ($env:GITHUB_REF_TYPE -eq 'tag') { $options += '--verify-tag' }
           if ($env:DRAFT -ne 'false') { $options += '--draft' }
-          gh release create $env:RELEASE_TAG @options @assets
+          gh release create "$tag" @options @assets

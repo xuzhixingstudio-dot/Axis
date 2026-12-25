@@ -34,6 +34,7 @@
     <Compile Include="../../src/UniHub.UI/StyleSheet.cs" Link="StyleSheet.cs" />
     <EmbeddedResource Include="../../src/UniHub.UI/Styles/Controls.style.xml" LogicalName="UniHub.UI.Styles.Controls" />
     <Using Include="Xunit" />
+    <Compile Include="../TestDirectory.cs" Link="TestDirectory.cs" />
     <Using Include="UniHub.Shared" />
     <Using Include="UniHub.MockSandbox" />
     <!-- The same neutral aliases the interface uses. -->

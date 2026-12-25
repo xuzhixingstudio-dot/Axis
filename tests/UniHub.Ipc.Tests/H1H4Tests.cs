@@ -255,7 +255,13 @@ public sealed class H1H4Tests
         using var rig = new LiveControlRig(additional: [Board()]);
         using var client = new UnifiedLiveHubClient(rig.Client, false, peer);
         peer.SimulateWrites = true;
-        Assert.True((await client.ExecuteAsync(new ApplyScene(scenario))).Success);
+        // Cold inventory can publish before DDC has supplied writable brightness.
+        // Wait for the scene to exist, then apply exactly once (never retry a write).
+        using var ready = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!(await client.PullAsync(ready.Token)).Scenes.Any(s => s.Id == scenario))
+            await Task.Delay(20, ready.Token);
+        var applied = await client.ExecuteAsync(new ApplyScene(scenario));
+        Assert.True(applied.Success, $"{scenario}: {applied.Outcome}, unavailable: {string.Join(", ", applied.State.Live!.Unavailable)}");
         Assert.Contains(peer.Received, r => r.Operation?.Change is SetPowerLimit p && p.Watts == watts);
         Assert.DoesNotContain(peer.Received, r => r.Operation is { DeviceId: "board", Change: FollowTemperature { Index: 1 } });
         if (scenario == "performance") Assert.Equal(4, peer.Received.Count(r => r.Operation?.Change is FollowTemperature));

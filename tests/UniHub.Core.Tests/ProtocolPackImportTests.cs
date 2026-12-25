@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using UniHub.Core.Protocols;
 
@@ -12,7 +11,7 @@ public sealed class ProtocolPackImportTests : IDisposable
          "rules":[{"protocolFamily":"hid-feature-90","model":"Public Mouse","vid":"AAAA","pid":"1234",
                    "permission":"read","capabilities":["dpi"]}]}
         """;
-    private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory();
+    private readonly DirectoryInfo folder = TestDirectory.CreateRoot();
     private string Input => Path.Join(folder.FullName, "input.json");
     private string Root => Path.Join(folder.FullName, "packs");
     private ProtocolPackImport Importer(string? path = null, string? root = null) =>
@@ -154,17 +153,7 @@ public sealed class ProtocolPackImportTests : IDisposable
         var preview = await importer.PickAndPreviewAsync(default);
         Assert.True(preview.Valid);
         var outside = folder.CreateSubdirectory("outside");
-        if (OperatingSystem.IsWindows())
-        {
-            using var process = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
-            {
-                UseShellExecute = false, CreateNoWindow = true,
-                ArgumentList = { "/d", "/c", "mklink", "/J", Root, outside.FullName }
-            })!;
-            Assert.True(process.WaitForExit(15000));
-            Assert.Equal(0, process.ExitCode);
-        }
-        else Directory.CreateSymbolicLink(Root, outside.FullName);
+        TestDirectory.CreateLink(Root, outside.FullName);
         try
         {
             Assert.Equal(Outcome.Locked, await importer.ImportAsync(preview, default));

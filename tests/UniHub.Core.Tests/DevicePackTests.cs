@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using UniHub.Core.Protocols;
 
@@ -6,7 +5,7 @@ namespace UniHub.Core.Tests;
 
 public sealed class DevicePackTests : IDisposable
 {
-    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("UniHub-packs-");
+    private readonly DirectoryInfo root = TestDirectory.CreateRoot("UniHub-packs-");
     private static readonly string Packs = Path.Combine(Repository(), "protocols", "packs");
     private static readonly int BuiltInCount = Directory.GetFiles(Packs, "*.json").Length;
     private DevicePackLoader Loader => new(Packs, root.FullName);
@@ -233,20 +232,7 @@ public sealed class DevicePackTests : IDisposable
         target.CreateSubdirectory("packs");
         Write(Sample, Path.Combine("target", "packs", "file.json"));
         var link = Path.Combine(root.FullName, "link.json");
-        if (OperatingSystem.IsWindows())
-        {
-            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
-            {
-                UseShellExecute = false, CreateNoWindow = true,
-                ArgumentList = { "-NoProfile", "-NonInteractive", "-Command",
-                    "New-Item -ItemType Junction -Path $env:PACK_LINK -Target $env:PACK_TARGET -ErrorAction Stop | Out-Null" },
-                Environment = { ["PACK_LINK"] = link, ["PACK_TARGET"] = target.FullName }
-            };
-            using var process = Process.Start(start)!;
-            Assert.True(process.WaitForExit(15000));
-            Assert.Equal(0, process.ExitCode);
-        }
-        else Directory.CreateSymbolicLink(link, target.FullName);
+        TestDirectory.CreateLink(link, target.FullName);
         try
         {
             Assert.Contains("Reparse", Assert.Single(Loader.Load().Diagnostics).Message);

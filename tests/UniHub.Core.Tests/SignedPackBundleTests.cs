@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -9,16 +8,7 @@ namespace UniHub.Core.Tests;
 
 public sealed class SignedPackBundleTests : IDisposable
 {
-    private readonly DirectoryInfo root = CreateRoot();
-
-    private static DirectoryInfo CreateRoot()
-    {
-        var temp = Directory.CreateTempSubdirectory("UniHub-signed-");
-        // The macOS default TMPDIR starts with the /var symlink. Test the real path.
-        return OperatingSystem.IsMacOS() && temp.FullName.StartsWith("/var/", StringComparison.Ordinal)
-            ? new DirectoryInfo("/private" + temp.FullName) : temp;
-    }
-
+    private readonly DirectoryInfo root = TestDirectory.CreateRoot("UniHub-signed-");
     private readonly ECDsa signer = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     private string Target => Path.Combine(root.FullName, SignedPackBundle.FileName);
     private SignedPackBundle Store => new(root.FullName, signer.ExportSubjectPublicKeyInfo());
@@ -171,20 +161,7 @@ public sealed class SignedPackBundleTests : IDisposable
     {
         var target = root.CreateSubdirectory("target");
         target.CreateSubdirectory("nested");
-        if (OperatingSystem.IsWindows())
-        {
-            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
-            {
-                UseShellExecute = false, CreateNoWindow = true,
-                ArgumentList = { "-NoProfile", "-NonInteractive", "-Command",
-                    "New-Item -ItemType Junction -Path $env:PACK_LINK -Target $env:PACK_TARGET -ErrorAction Stop | Out-Null" },
-                Environment = { ["PACK_LINK"] = Target, ["PACK_TARGET"] = target.FullName }
-            };
-            using var process = Process.Start(start)!;
-            Assert.True(process.WaitForExit(15000));
-            Assert.Equal(0, process.ExitCode);
-        }
-        else Directory.CreateSymbolicLink(Target, target.FullName);
+        TestDirectory.CreateLink(Target, target.FullName);
         try
         {
             Assert.Throws<InvalidDataException>(() => new SignedPackBundle(

@@ -10,6 +10,10 @@
   #define AppVersion GetVersionNumbersString(PayloadDir + "\UniHub.Host.exe")
 #endif
 
+#ifndef ChineseIslFile
+  #define ChineseIslFile "compiler:Languages\ChineseSimplified.isl"
+#endif
+
 [Setup]
 AppId=UniHub
 AppName=Axis
@@ -35,7 +39,7 @@ ShowLanguageDialog=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "chinesesimp"; MessagesFile: "{#ChineseIslFile}"
 
 [CustomMessages]
 english.Service=Install the Axis service for advanced hardware controls (LocalSystem)

@@ -11,6 +11,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.0.0" />
     <Using Include="Xunit" />
+    <Compile Include="../TestDirectory.cs" Link="TestDirectory.cs" />
     <Using Include="UniHub.Shared" />
     <ProjectReference Include="../../src/UniHub.SessionAgent/UniHub.SessionAgent.csproj" />
     <ProjectReference Include="../../src/adapters/UniHub.Adapter.WindowsAudio/UniHub.Adapter.WindowsAudio.csproj" />

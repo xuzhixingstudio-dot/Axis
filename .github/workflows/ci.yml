@@ -41,8 +41,10 @@ jobs:
         env:
           AXIS_TEST_ROOT: ${{ runner.temp }}\axis-stduser
         run: ./scripts/ci-standard-user.ps1
-      - name: Axis portable publish and installer preflight
+      - name: Publish portable files and compile bilingual installer
         run: |
           ./scripts/publish-portable.ps1 -OutputDirectory temp/portable
           ./scripts/build-installer.ps1 -ValidateOnly temp/portable
-          ./scripts/publish-portable.ps1 -OutputDirectory temp/installer -InstallerPayload
+          . ./scripts/inno-setup.ps1
+          $isl = Get-VerifiedChineseIsl -Compiler (Find-InnoCompiler) -DownloadDirectory $env:RUNNER_TEMP
+          ./scripts/build-installer.ps1 -ChineseIslPath $isl -OutputDirectory temp/installer

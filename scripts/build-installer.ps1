@@ -5,7 +5,14 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Validate')]
     [string]$ValidateOnly,
     [Parameter(ParameterSetName = 'Validate')]
-    [switch]$InstallerPayload
+    [switch]$InstallerPayload,
+    [Parameter(ParameterSetName = 'Build')]
+    [string]$ChineseIslPath,
+    [Parameter(ParameterSetName = 'Build')]
+    [ValidatePattern('^[0-9][0-9A-Za-z.+-]*$')]
+    [string]$AppVersion,
+    [Parameter(ParameterSetName = 'Build')]
+    [string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -131,7 +138,7 @@ function Assert-UniHubRecipe {
         'Flags: postinstall nowait skipifsilent runasoriginaluser unchecked',
         'Name: "{commonstartup}\Axis SessionAgent"; Filename: "{app}\UniHub.SessionAgent.exe"',
         'install-daemon.ps1','uninstall-daemon.ps1','usUninstall','UniHubSessionAgent',
-        'ChineseSimplified.isl','Default.isl','PrepareToInstall','-PrepareUpgrade','-VerifySetup {#SetupDigest}') {
+        '#define ChineseIslFile "compiler:Languages\ChineseSimplified.isl"','MessagesFile: "{#ChineseIslFile}"','Default.isl','PrepareToInstall','-PrepareUpgrade','-VerifySetup {#SetupDigest}') {
         if (!$recipe.Contains($required)) { throw "Missing UniHub.iss directive: $required" }
     }
     foreach ($script in 'install-daemon.ps1','uninstall-daemon.ps1') {
@@ -140,55 +147,40 @@ function Assert-UniHubRecipe {
     Write-Output "UniHub.iss static checks OK: Axis-Setup, protected x64 target, recursive payload, opt-in service, demo shortcut, original-user launch, logon tasks, uninstall."
 }
 
-function Find-InnoCompiler {
-    if ($env:OS -ne 'Windows_NT') { return }
-    $registered = @{}
-    $candidates = @(
-        Get-Command ISCC.exe -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object Source
-        foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, "$env:LOCALAPPDATA\Programs")) {
-            if ($base) { Join-Path $base 'Inno Setup 6\ISCC.exe' }
-        }
-        foreach ($key in 'HKLM:\Software\Wow6432Node','HKLM:\Software','HKCU:\Software') {
-            $entry = "$key\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1"
-            $install = Get-ItemProperty -LiteralPath $entry -ErrorAction SilentlyContinue
-            if ($install.InstallLocation) {
-                $exe = Join-Path $install.InstallLocation 'ISCC.exe'
-                $registered[$exe] = $install.DisplayVersion -as [version]
-                $exe
-            }
-        }
-    )
-    foreach ($path in $candidates | Select-Object -Unique) {
-        if (Test-Path -LiteralPath $path -PathType Leaf) {
-            $version = (Get-Item -LiteralPath $path).VersionInfo
-            if ($version.FileMajorPart -eq 6 -and $version.FileMinorPart -ge 3) { return $path }
-            # Inno 6.7.3 reports 0.0.0.0. Only trust the matching installation's version.
-            $fallback = $registered[$path]
-            if ($version.FileMajorPart -eq 0 -and $fallback.Major -eq 6 -and $fallback.Minor -ge 3) { return $path }
-            Write-Warning "Unsupported ISCC.exe ($($version.FileVersion)): $path"
-        }
-    }
-}
-
 if ($PSCmdlet.ParameterSetName -eq 'Validate') {
     Assert-UniHubPayload $ValidateOnly
     Assert-UniHubRecipe
     return
 }
 
+. (Join-Path $PSScriptRoot 'inno-setup.ps1')
 $compiler = Find-InnoCompiler
-if (!$compiler) { throw 'Inno Setup 6.3+ ISCC.exe not found. Install JRSoftware.InnoSetup with ChineseSimplified.isl.' }
-$version = ([xml](Get-Content -Raw -LiteralPath (Join-Path $root 'Directory.Build.props'))).Project.PropertyGroup.VersionPrefix
-if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid VersionPrefix: $version" }
-$output = Join-Path $root ("exports\{0}-installer" -f (Get-Date -Format 'yyyy-MM-dd'))
-$base = "Axis-Setup-$version-$(Get-Date -Format 'HHmmssfff')"
+if (!$ChineseIslPath) {
+    $ChineseIslPath = Join-Path (Split-Path -Parent $compiler) 'Languages\ChineseSimplified.isl'
+}
+if (!(Test-Path -LiteralPath $ChineseIslPath -PathType Leaf)) {
+    throw "Missing ChineseSimplified.isl at $ChineseIslPath. Supply -ChineseIslPath with a compatible translation."
+}
+$ChineseIslPath = (Get-Item -LiteralPath $ChineseIslPath).FullName
+$version = $AppVersion
+if (!$version) {
+    $version = ([xml](Get-Content -Raw -LiteralPath (Join-Path $root 'Directory.Build.props'))).Project.PropertyGroup.VersionPrefix
+    if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid VersionPrefix: $version" }
+}
+if ($OutputDirectory) {
+    $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
+    $base = "Axis-Setup-$version"
+} else {
+    $output = Join-Path $root ("exports\{0}-installer" -f (Get-Date -Format 'yyyy-MM-dd'))
+    $base = "Axis-Setup-$version-$(Get-Date -Format 'HHmmssfff')"
+}
 $setup = Join-Path $output "$base.exe"
 if (Test-Path -LiteralPath $setup) { throw "Output already exists: $setup" }
 $payload = Join-Path $root ("temp\installer-" + [guid]::NewGuid().ToString('N'))
 & (Join-Path $PSScriptRoot 'publish-portable.ps1') -OutputDirectory $payload -InstallerPayload
 $digest = (Get-FileHash -LiteralPath (Join-Path $payload 'UniHub.SetupHelper.sha256')).Hash
 [IO.Directory]::CreateDirectory($output) | Out-Null
-& $compiler "/DPayloadDir=$payload" "/DSetupDigest=$digest" "/DAppVersion=$version" "/O$output" "/F$base" $iss
+& $compiler "/DChineseIslFile=$ChineseIslPath" "/DPayloadDir=$payload" "/DSetupDigest=$digest" "/DAppVersion=$version" "/O$output" "/F$base" $iss
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 $size = (Get-Item -LiteralPath $setup).Length
 if ($size -le 0) { throw 'Empty installer' }

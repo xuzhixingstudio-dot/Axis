@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using UniHub.Adapter.OpenRgbBridge;
 using UniHub.Adapter.WebOsTv;
@@ -149,7 +148,7 @@ public sealed class Msi761LiveTests
 
 public sealed class WebOsConfigStoreTests : IDisposable
 {
-    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("unihub-tv-");
+    private readonly DirectoryInfo root = TestDirectory.CreateRoot("unihub-tv-");
     public void Dispose() => root.Delete(recursive: true);
 
     [Fact]
@@ -206,20 +205,7 @@ public sealed class WebOsConfigStoreTests : IDisposable
         string link = Path.Combine(root.FullName, "link");
         var store = new WebOsConfigStore(Path.Combine(link, "nested"));
         var destination = root.CreateSubdirectory("actual");
-        if (OperatingSystem.IsWindows())
-        {
-            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
-            {
-                UseShellExecute = false, CreateNoWindow = true,
-                ArgumentList = { "-NoProfile", "-NonInteractive", "-Command",
-                    "New-Item -ItemType Junction -Path $env:TV_LINK -Target $env:TV_TARGET -ErrorAction Stop | Out-Null" },
-                Environment = { ["TV_LINK"] = link, ["TV_TARGET"] = destination.FullName }
-            };
-            using var process = Process.Start(start)!;
-            Assert.True(process.WaitForExit(15000));
-            Assert.Equal(0, process.ExitCode);
-        }
-        else Directory.CreateSymbolicLink(link, destination.FullName);
+        TestDirectory.CreateLink(link, destination.FullName);
         try
         {
             Assert.Throws<UnauthorizedAccessException>(() => store.Read());
