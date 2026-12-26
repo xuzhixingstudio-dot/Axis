@@ -104,6 +104,7 @@ internal static partial class Loc
     internal static readonly Entry DataMouseAndReceiver = new("鼠标与接收器", "Mouse and receiver");
     internal static readonly Entry DataPacksReloadedCheckTheMatches = new("已重新加载协议包，请核对识别结果。", "Packs reloaded. Check the matches.");
     internal static readonly Entry DataCheckPermissionsOnThePackAnd = new("协议包或报告目录不可用，请检查文件与权限。", "Check permissions on the pack and report folders.");
+    internal static readonly Entry IgnoreSaveFailed = new("未能保存忽略列表，请检查文件后重试。", "Could not save the ignore list. Check the file and try again.");
     internal static readonly Entry DataCouldNotSaveFinishCheckFile = new("外观配色未能保存，请检查配置文件权限", "Could not save finish. Check file permissions.");
     internal static readonly Entry DataGameRulesSaved = new("游戏规则已保存", "Game rules saved");
     internal static readonly Entry DataCheckTheProcessNameAndFile = new("请检查进程名及配置文件权限", "Check the process name and file permissions");
@@ -175,7 +176,7 @@ internal static partial class Loc
             DataSurfaceCalibration, DataOverheatProtection, DataSpeedFeedback, DataLightweightGamingMouse, DataHeartbeat,
             DataAudioAgentRunning, DataFanSpeed, DataBoardLightingHID, DataBoardSensorsAndLights, DataHeadsetAndMonitor,
             DataBoardAndRAMLighting, DataKeyboardAndReceiver, DataMouseAndReceiver, DataPacksReloadedCheckTheMatches, DataCheckPermissionsOnThePackAnd,
-            DataCouldNotSaveFinishCheckFile, DataGameRulesSaved, DataCheckTheProcessNameAndFile, DataLightingAcquiredAndRead, DataCheckForLightingConflictsAndRetry,
+            IgnoreSaveFailed, ReportStale, DataCouldNotSaveFinishCheckFile, DataGameRulesSaved, DataCheckTheProcessNameAndFile, DataLightingAcquiredAndRead, DataCheckForLightingConflictsAndRetry,
             DataBalancedPowerIsRecommendedForDual, DataSafetyStateUnavailableWritesLocked, DataReadAgainCheckActualValuesBefore, DataDisplayRollbackFailedRetryNow, DataLocalEQUpdatedAudioProcessorsUnchanged,
             DataTheTVAcknowledgedTheNotification, DataWakePacketSentPowerStateUnverified, DataWriteOrReadbackFailedAffectedSettings, DataWaitingForPermission, DataIncompleteInterface,
             DataAvailable, DataLightingInterfaceMissing, DataNoKeyboardDetected, DataPhysicalSwitchesAndDeadZonesAre, DataStudioMonitors,

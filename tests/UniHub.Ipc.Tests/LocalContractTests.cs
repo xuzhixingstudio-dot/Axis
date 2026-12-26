@@ -23,6 +23,8 @@ public sealed class LocalContractTests
 
     private const ExperimentalOperation Dpi = ExperimentalOperation.LogitechDpi;
 
+    [Fact] public Task RejectIgnore() => RejectLocal(new IgnoreUnmatchedDevices([Key]));
+    [Fact] public Task RejectRestore() => RejectLocal(new RestoreIgnoredDevices(["ABCD:1234"]));
     [Fact] public Task RejectGrant() => RejectLocal(new GrantExperimentalConsent(Key, new(1, 2, "test", "1", "1"), [Dpi]));
     [Fact] public Task RejectRevoke() => RejectLocal(new RevokeExperimentalConsent(Key));
     [Fact] public Task RejectConfirm() => RejectLocal(new ConfirmExperimentalChange(Key, Dpi, DateTimeOffset.UnixEpoch));
@@ -51,6 +53,20 @@ public sealed class LocalContractTests
         stream.Write(body);
         stream.Position = 0;
         await Assert.ThrowsAsync<JsonException>(() => Frames.ReadAsync<UiRequest>(stream).AsTask());
+        stream.Position = 0;
+        await Assert.ThrowsAsync<NotSupportedException>(() => Frames.ReadAsync<T>(stream).AsTask());
+    }
+
+    [Fact]
+    public async Task IgnoredDeviceCannotBeFramedEvenDirectly()
+    {
+        using var stream = new MemoryStream();
+        await Assert.ThrowsAsync<NotSupportedException>(() =>
+            Frames.WriteAsync(stream, new IgnoredDevice("ABCD:1234", "Private")).AsTask());
+        Assert.Equal(0, stream.Length);
+        stream.Write([2, 0, 0, 0, (byte)'{', (byte)'}']);
+        stream.Position = 0;
+        await Assert.ThrowsAsync<NotSupportedException>(() => Frames.ReadAsync<IgnoredDevice>(stream).AsTask());
     }
 
     [Fact]
@@ -60,20 +76,28 @@ public sealed class LocalContractTests
         var live = new LiveStatus([])
         {
             ServiceState = DaemonServiceState.NotInstalled,
-            Protocols = new([], [], 0, 0, 1, false) { Unmatched = [new(Key, "local model", "usb", 1, null)] }
+            Protocols = new([], [], 0, 0, 1, false)
+            {
+                Unmatched = [new(Key, "local model", "usb", 1, null)],
+                Ignored = [new("ABCD:1234", "Private")], IgnoreListUnavailable = true
+            }
         };
         var reply = new Reply(Outcome.Applied, state with { Live = live }, [])
         {
+            AddedIgnoredIds = ["ABCD:1234"],
             Report = new("private draft", "https://example.org/new", 1)
         };
         using var stream = new MemoryStream();
         await Frames.WriteAsync(stream, reply);
         var json = Encoding.UTF8.GetString(stream.ToArray());
-        foreach (var value in new[] { "Unmatched", Key, "local model", "Report", "private draft", "ServiceState" })
+        foreach (var value in new[] { "Unmatched", "Ignored", "IgnoreListUnavailable", "Private", "ABCD:1234", Key, "local model", "Report", "private draft", "ServiceState" })
             Assert.DoesNotContain(value, json);
         stream.Position = 0;
         var actual = await Frames.ReadAsync<Reply>(stream);
         Assert.Null(actual.Report);
+        Assert.True(actual.AddedIgnoredIds.IsDefault);
+        Assert.True(actual.State.Live!.Protocols!.Ignored.IsDefault);
+        Assert.False(actual.State.Live.Protocols.IgnoreListUnavailable);
         Assert.True(actual.State.Live!.Protocols!.Unmatched.IsDefault);
         Assert.Equal(DaemonServiceState.Unknown, actual.State.Live.ServiceState);
         Assert.Equal(1, actual.State.Live.Protocols.Unknown);

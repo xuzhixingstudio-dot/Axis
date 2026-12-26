@@ -2,6 +2,14 @@ namespace UniHub.UI;
 
 internal static partial class Loc
 {
+    internal static readonly Entry Ignore = new("忽略", "Ignore");
+    internal static readonly Entry IgnoreSelected = new("忽略所选", "Ignore selected");
+    internal static readonly Entry IgnoreHint = new("同型号设备将一起忽略。可在「安全与诊断」中恢复。", "All devices of the same model will be ignored. Restore them in Safety & diagnostics.");
+    internal static readonly Entry IgnoredCount = new("已忽略 {0} 种型号", "Models ignored · {0}");
+    internal static readonly Entry IgnoredTitle = new("已忽略设备", "Ignored devices");
+    internal static readonly Entry RestoreIgnored = new("恢复", "Restore");
+    internal static readonly Entry RestoreIgnoredAll = new("全部恢复", "Restore all");
+    internal static readonly Entry IgnoreLoadFailed = new("未能读取忽略列表，请检查文件后重新加载。", "Could not read the ignore list. Check the file and reload.");
     internal static readonly Entry ReportCount = new("还有 {0} 个设备没认出来", "{0} devices not recognized yet");
     internal static readonly Entry ReportOne = new("还有 1 个设备没认出来", "1 device not recognized yet");
     internal static readonly Entry ReportTitle = new("申请设备支持", "Request device support");

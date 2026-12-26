@@ -24,6 +24,7 @@ public static class Frames
     // These commands depend on the interactive process's device identity and local state.
     internal static bool IsLocalOnlyCommand(Type type) =>
         type == typeof(PrepareHardwareReport) ||
+        type == typeof(IgnoreUnmatchedDevices) || type == typeof(RestoreIgnoredDevices) ||
         type == typeof(GrantExperimentalConsent) || type == typeof(RevokeExperimentalConsent) ||
         type == typeof(ConfirmExperimentalChange) || type == typeof(RevertExperimentalChange) ||
         type == typeof(RecoverExperimentalChange) || type == typeof(DismissExperimentalRecovery);
@@ -32,7 +33,7 @@ public static class Frames
     {
         // Also reject a direct frame that bypasses the HubCommand envelope.
         if (IsLocalOnlyCommand(info.Type) || info.Type == typeof(HardwareReportDraft) ||
-            info.Type == typeof(UnmatchedDevice))
+            info.Type == typeof(UnmatchedDevice) || info.Type == typeof(IgnoredDevice))
             throw new NotSupportedException("Local contract only.");
         if (info.Type == typeof(HubCommand) || info.Type == typeof(Patch) || info.Type == typeof(MatrixEdit) ||
             info.Type == typeof(Capability) || info.Type == typeof(ControlValue))

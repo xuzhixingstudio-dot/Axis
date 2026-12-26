@@ -86,6 +86,21 @@ public sealed partial class MainWindow
             card.Children.Add(Pair(T(Loc.SimulationNoHardwareAccess.Text, FSmall, Slate), Btn(Loc.ReloadPacks.Text, simulate)));
             return Box(card);
         }
+        if (overview.IgnoreListUnavailable) card.Children.Add(Wrap(Loc.IgnoreLoadFailed.Text, FSmall, Amber));
+        if (!overview.Ignored.IsDefaultOrEmpty)
+        {
+            card.Children.Add(Rule());
+            var title = T(Loc.IgnoredTitle.Text, FSmall, Ink, true);
+            card.Children.Add(overview.Ignored.Length > 1
+                ? Pair(title, Btn(Loc.RestoreIgnoredAll.Text,
+                    () => Send(new RestoreIgnoredDevices([.. overview.Ignored.Select(d => d.Id)])), height: 28))
+                : title);
+            var rows = V(6);
+            foreach (var device in overview.Ignored)
+                rows.Children.Add(Pair(Wrap($"{device.LocalName} · {device.Id}", FSmall, Ink),
+                    Btn(Loc.RestoreIgnored.Text, () => Send(new RestoreIgnoredDevices([device.Id])), height: 28)));
+            card.Children.Add(overview.Ignored.Length > 5 ? new ScrollViewer { MaxHeight = 200, Content = rows } : rows);
+        }
         card.Children.Add(Even(8, Btn(Loc.ReloadPacks.Text, () => Send(new ReloadProtocolPacks())),
             Btn(Loc.ReportTitle.Text, () => OpenReportSheet(overview.Unmatched), P.Accent, P.OnAccent, enabled: !overview.Unmatched.IsDefaultOrEmpty)));
         return Box(card);

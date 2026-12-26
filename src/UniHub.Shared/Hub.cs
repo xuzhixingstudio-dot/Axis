@@ -57,6 +57,8 @@ public sealed record ProtocolOverview(ImmutableArray<ProtocolPackStatus> Packs, 
     int Exact, int Family, int Unknown, bool InventoryIncomplete)
 {
     // Keep ignored local data outside the strict V1 deserialization constructor.
+    [JsonIgnore] public ImmutableArray<IgnoredDevice> Ignored { get; init; }
+    [JsonIgnore] public bool IgnoreListUnavailable { get; init; }
     [JsonIgnore] public ImmutableArray<UnmatchedDevice> Unmatched { get; init; }
 }
 public sealed record ReloadProtocolPacks : HubCommand;
@@ -102,6 +104,7 @@ public enum Outcome
 public sealed record Reply(Outcome Outcome, HubSnapshot State, ImmutableArray<Write> Skipped)
 {
     public string? Message { get; init; }
+    [JsonIgnore] public ImmutableArray<string> AddedIgnoredIds { get; init; }
     [JsonIgnore] public HardwareReportDraft? Report { get; init; }
     public MemoryLights? Memory { get; init; }
     public bool Success => Outcome == Outcome.Applied;

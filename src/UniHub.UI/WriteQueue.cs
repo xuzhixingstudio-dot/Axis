@@ -11,6 +11,11 @@ internal sealed class WriteQueue
     /// <summary>Scenes, maintenance and batches across devices. Runs alone, in the order it was requested.</summary>
     public const string Everything = "*";
 
+    public static string SlotOf(RestoreIgnoredDevices restore) =>
+        "restore:" + string.Join(",", restore.DeviceIds.Order(StringComparer.Ordinal));
+    public static string SlotOf(IgnoreUnmatchedDevices ignore) =>
+        "ignore:" + string.Join(",", ignore.Keys.Order(StringComparer.Ordinal));
+
     sealed record Job(long Order, string Slot, Func<Task> Run);
     sealed class Lane { public readonly List<Job> Waiting = []; public string? Running; public bool Idle => Running == null && Waiting.Count == 0; }
 

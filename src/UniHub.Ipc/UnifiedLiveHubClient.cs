@@ -8,6 +8,12 @@ public interface IProtocolDiagnostics
 {
     ProtocolOverview Inspect(HubSnapshot snapshot, bool reload);
     string Export();
+    Outcome Ignore(IgnoreUnmatchedDevices request, out ImmutableArray<string> addedIds)
+    {
+        addedIds = [];
+        return Outcome.PolicyDisabled;
+    }
+    Outcome Restore(RestoreIgnoredDevices request) => Outcome.PolicyDisabled;
     HardwareReportDraft? Prepare(PrepareHardwareReport request) => null;
 }
 
@@ -296,6 +302,22 @@ public sealed partial class UnifiedLiveHubClient : ISafeShutdownHubClient, IDisp
                 return protocols.Prepare(request) is { } draft
                     ? new(Outcome.Applied, current!, []) { Report = draft }
                     : new(Outcome.PolicyDisabled, current!, []);
+            if (command is IgnoreUnmatchedDevices or RestoreIgnoredDevices)
+            {
+                ImmutableArray<string> added = [];
+                var result = command is IgnoreUnmatchedDevices ignore
+                    ? protocols.Ignore(ignore, out added) : protocols.Restore((RestoreIgnoredDevices)command);
+                return new(result, result == Outcome.Applied ? Decorate(current!, false) : current!, [])
+                {
+                    AddedIgnoredIds = added,
+                    Message = result switch
+                    {
+                        Outcome.Locked => "未能保存忽略列表，请检查文件后重试。",
+                        Outcome.Invalid => "设备列表已变化，请关闭后重新选择。",
+                        _ => null
+                    }
+                };
+            }
             if (command is ReloadProtocolPacks)
             {
                 appearance?.Reload();
@@ -327,7 +349,8 @@ public sealed partial class UnifiedLiveHubClient : ISafeShutdownHubClient, IDisp
         if (current == null || command is ApplyScene || command is RevertScene && !preview)
             await Refresh(cancellationToken).ConfigureAwait(false);
         Reply Result(Outcome outcome, params Write[] skipped) => new(outcome, current!, [.. skipped]);
-        if (command is ReloadProtocolPacks or ExportHardwareReport or PrepareHardwareReport)
+        if (command is ReloadProtocolPacks or ExportHardwareReport or PrepareHardwareReport
+            or IgnoreUnmatchedDevices or RestoreIgnoredDevices)
             return await Task.Run(() => ProtocolAction(command), cancellationToken).ConfigureAwait(false);
         // A local display preference, so it also works in read-only mode and never reaches an adapter.
         if (command is SetColorway paint)

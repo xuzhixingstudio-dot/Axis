@@ -10,10 +10,12 @@ public sealed partial class MainWindow
         if (state.Live?.Protocols is not { } overview || overview.Unmatched.IsDefaultOrEmpty) return;
         int count = overview.Unmatched.Length;
         list.Children.Add(Box(Pair(T(count == 1 ? Loc.ReportOne.Text : Loc.ReportCount.Format(count), FSmall, Ink, true),
-            Btn(Loc.ReportTitle.Text, () => OpenReportSheet(overview.Unmatched), P.Accent, P.OnAccent, 28)), CardFill, 14, 7));
+            H(8, Btn(Loc.Ignore.Text, () => OpenReportSheet(overview.Unmatched, ignoreOnly: true), Inset, Ink, height: 28),
+                Btn(Loc.ReportTitle.Text, () => OpenReportSheet(overview.Unmatched), P.Accent, P.OnAccent, height: 28))),
+            CardFill, 14, 7));
     }
 
-    async void OpenReportSheet(ImmutableArray<UnmatchedDevice> devices)
+    async void OpenReportSheet(ImmutableArray<UnmatchedDevice> devices, bool ignoreOnly = false)
     {
         if (asking || closed || devices.IsDefaultOrEmpty) return;
         asking = true;
@@ -27,12 +29,27 @@ public sealed partial class MainWindow
         var copy = Btn(Loc.ReportCopy.Text, Copy, P.Accent, P.OnAccent, enabled: false);
         var save = Btn(Loc.ReportSave.Text, Save, enabled: false);
         var open = Btn(Loc.ReportOpen.Text, Open, enabled: false);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root.XamlRoot, Title = ignoreOnly ? Loc.Ignore.Text : Loc.ReportTitle.Text,
+            CloseButtonText = Loc.ReportClose.Text
+        };
         var checks = new List<CheckBox>();
+        ImmutableArray<string> SelectedKeys() =>
+            [.. devices.Where((_, i) => checks[i].IsChecked == true).Select(d => d.Key)];
+        var ignore = Btn(Loc.IgnoreSelected.Text, () =>
+        {
+            var keys = SelectedKeys();
+            if (keys.IsEmpty || checks.Any(c => !c.IsEnabled)) return;
+            dialog.Hide();
+            Send(new IgnoreUnmatchedDevices(keys));
+        }, ignoreOnly ? P.Accent : Inset, ignoreOnly ? P.OnAccent : Ink, height: 28, enabled: false);
         foreach (var device in devices)
         {
             var check = new CheckBox
             {
                 Content = Wrap($"{device.LocalName} · {device.Summary} · {Loc.ReportInterfaces.Format(device.Interfaces)}", FSmall, Ink),
+                IsChecked = ignoreOnly && devices.Length == 1,
                 RequestedTheme = WindowTheme.Requested
             };
             check.Checked += (_, _) => Update();
@@ -51,7 +68,9 @@ public sealed partial class MainWindow
         async void Update()
         {
             int ticket = ++revision;
-            var keys = devices.Where((_, i) => checks[i].IsChecked == true).Select(d => d.Key).ToImmutableArray();
+            var keys = SelectedKeys();
+            ignore.IsEnabled = !keys.IsEmpty;
+            if (ignoreOnly) { status.Text = ""; return; }
             Show(null, keys.IsEmpty ? Loc.ReportChoose.Text : "");
             if (keys.IsEmpty) return;
             try
@@ -69,7 +88,7 @@ public sealed partial class MainWindow
             revision++;
             Show(null, Loc.ReportStale.Text);
             foreach (var check in checks) check.IsEnabled = false;
-            model.IsEnabled = false;
+            model.IsEnabled = ignore.IsEnabled = false;
         }
         void Copy()
         {
@@ -108,13 +127,13 @@ public sealed partial class MainWindow
         SnapshotChanged += Observe;
         try
         {
-            var dialog = new ContentDialog
-            {
-                XamlRoot = root.XamlRoot, Title = Loc.ReportTitle.Text, CloseButtonText = Loc.ReportClose.Text,
-                Content = V(8, Wrap(Loc.ReportHint.Text), new ScrollViewer { Content = choices, MaxHeight = 136 },
-                    model, status, Inner(new ScrollViewer { Content = preview, Height = 150 }, 10, 10),
-                    Even(8, copy, save), open)
-            };
+            var selection = V(6, new ScrollViewer { Content = choices, MaxHeight = 136 },
+                Wrap(Loc.IgnoreHint.Text, FCaption, Slate), ignore);
+            dialog.Content = ignoreOnly ? V(8, selection, status) :
+                V(8, Wrap(Loc.ReportHint.Text), selection, model, status,
+                    Inner(new ScrollViewer { Content = preview, Height = 150 }, 10, 10), Even(8, copy, save), open);
+            Update();
+            Observe(state);
             WindowTheme.StyleDialog(dialog);
             await dialog.ShowAsync();
         }

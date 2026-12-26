@@ -9,11 +9,15 @@ public static class HardwareReport
     private const string BlankIssueUrl =
         "https://github.com/xuzhixingstudio-dot/Axis/issues/new?template=device-fingerprint.yml";
 
-    // No local labels, handles, grouping IDs or session keys enter this boundary.
     public static HardwareReportDraft Create(IReadOnlyList<HardwareFingerprint> devices,
-        ProtocolMatcher matcher, string? model)
+        ProtocolMatcher matcher, string? model) =>
+        Create([.. devices.Select(device => (device, matcher.Match(device)))], model);
+
+    // No local labels, handles, grouping IDs or session keys enter this boundary.
+    public static HardwareReportDraft Create(IReadOnlyList<(HardwareFingerprint Device, ProtocolMatch Match)> devices,
+        string? model)
     {
-        var json = HardwareFingerprintExporter.Export(devices, matcher);
+        var json = HardwareFingerprintExporter.Export(devices);
         if (CleanName(model) is { } name)
         {
             using var document = JsonDocument.Parse(json);

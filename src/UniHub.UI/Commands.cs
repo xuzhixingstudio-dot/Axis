@@ -40,7 +40,8 @@ public sealed partial class MainWindow
     async void Send(HubCommand cmd)
     {
         if (Suspended) return;
-        if (ReadOnly && cmd is not (SetMaintenance or SetReleased or ReloadProtocolPacks or ExportHardwareReport or SetColorway)) { ExplainReadOnly(); Revert(cmd); return; }
+        if (ReadOnly && cmd is not (SetMaintenance or SetReleased or ReloadProtocolPacks or ExportHardwareReport
+            or IgnoreUnmatchedDevices or RestoreIgnoredDevices or SetColorway)) { ExplainReadOnly(); Revert(cmd); return; }
         if (cmd is SetMaintenance { Enabled: true } or SetReleased { Released: true }) switchPreview?.Pause();
         if (await Approve(cmd) is not { } approved) { if (!closed) Revert(cmd); return; }
         if (Suspended) return;
@@ -50,6 +51,8 @@ public sealed partial class MainWindow
         {
             Write w => (w.DeviceId, WriteQueue.SlotOf(w.Change)),
             RetryRead r => (r.DeviceId, $"retry:{r.Capability}:{r.Code}"),
+            RestoreIgnoredDevices restore => (WriteQueue.Everything, WriteQueue.SlotOf(restore)),
+            IgnoreUnmatchedDevices ignore => (WriteQueue.Everything, WriteQueue.SlotOf(ignore)),
             SetColorway c => (c.DeviceId, "colorway"),
             _ => (WriteQueue.Everything, approved.ToString())
         };
@@ -164,6 +167,11 @@ public sealed partial class MainWindow
             return Failed(Outcome.Disconnected);
         }
         state = reply.State;
+        if (reply.Success && cmd is IgnoreUnmatchedDevices or RestoreIgnoredDevices)
+        {
+            epoch++;
+            Refresh(settled: WriteQueue.Everything);
+        }
         if (reply.Success && write is { Change: ApplyTrigger }) drafts.Remove(write.DeviceId);
         if (cmd is ApplyScene or RevertScene)
         {
@@ -188,6 +196,13 @@ public sealed partial class MainWindow
         {
             toasts.Dismiss(key);
             if (cmd is RetryRead read) { toasts.Dismiss(FaultSource.Of(read)); Notify(reply.Message ?? Loc.Refreshed.Text); return; }
+            if (cmd is IgnoreUnmatchedDevices && reply.AddedIgnoredIds is { IsDefaultOrEmpty: false } addedIds)
+            {
+                string Notice() => Loc.IgnoredCount.Format(addedIds.Length);
+                toasts.Show(Notice(), Loc.Undo, () => Send(new RestoreIgnoredDevices(addedIds)),
+                    key: "ignored", seconds: 6, messageForLanguage: Notice);
+                return;
+            }
             if (cmd is ExportHardwareReport) { toasts.Show(reply.Message ?? Loc.Exported.Text, key: "export", seconds: 10); return; }
             if (write != null && before != null && Appearance.Direct(write.Change) && undo.Record(before, write.Change, DateTimeOffset.UtcNow) is { } entry)
                 toasts.Show(Loc.Applied.Text + Describe(write.Change), Loc.Undo, () => TakeBack(entry), key: "look");

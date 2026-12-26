@@ -6,9 +6,12 @@ public static class HardwareFingerprintExporter
 {
     // Never serialize the input object, raw EDID, pack ID, model, file name or a free-form family name.
     public static string Export(IEnumerable<HardwareFingerprint> devices, ProtocolMatcher matcher) =>
-        JsonSerializer.Serialize(devices.Select(device =>
+        Export(devices.Select(device => (device, matcher.Match(device))));
+
+    public static string Export(IEnumerable<(HardwareFingerprint Device, ProtocolMatch Match)> devices) =>
+        JsonSerializer.Serialize(devices.Select(item =>
         {
-            var match = matcher.Match(device);
+            var (device, match) = item;
             var family = match.Rule?.ProtocolFamily;
             return new
             {

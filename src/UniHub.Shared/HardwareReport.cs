@@ -11,6 +11,26 @@ public sealed record UnmatchedDevice(string Key, string LocalName, string Connec
         ? id.ToString("N") : throw new ArgumentException("Expected a random session key.", nameof(Key));
 }
 
+public sealed record IgnoredDevice(string Id, string LocalName)
+{
+    public static string FormatVidPid(ushort vid, ushort pid) => $"{vid:X4}:{pid:X4}";
+
+    public static bool TryParseVidPid(string? id, out ushort vid, out ushort pid)
+    {
+        vid = pid = 0;
+        if (id is not { Length: 9 } || id[4] != ':') return false;
+        for (int i = 0; i < id.Length; i++)
+            if (i != 4 && !char.IsAsciiHexDigit(id[i])) return false;
+        vid = Convert.ToUInt16(id[..4], 16);
+        if (vid == 0) return false;
+        pid = Convert.ToUInt16(id[5..], 16);
+        return true;
+    }
+}
+
+public sealed record IgnoreUnmatchedDevices(ImmutableArray<string> Keys) : HubCommand;
+public sealed record RestoreIgnoredDevices(ImmutableArray<string> DeviceIds) : HubCommand;
+
 public sealed record PrepareHardwareReport(ImmutableArray<string> Keys, string? Model) : HubCommand;
 
 // The blank form URL is constant. Never append report data to its path, query or fragment.

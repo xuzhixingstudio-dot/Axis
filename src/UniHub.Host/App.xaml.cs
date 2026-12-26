@@ -232,7 +232,8 @@ public partial class App : Application
                 token.ThrowIfCancellationRequested();
                 var desktop = new DesktopSession(!capture) { ReadServiceState = ReadServiceState };
                 deck = new DeckListener();
-                var protocols = new ProtocolDiagnostics(new(), HardwareInventory.Scan);
+                var protocols = new ProtocolDiagnostics(new(), HardwareInventory.Scan,
+                    ignoredStore: capture ? null : new IgnoredDeviceStore());
                 var local = LiveAdapters.CreateControlled(Option("wol-mac"), store, Option("tv-ip"), desktop, deck, protocols);
                 inner = local;
                 inner = new UnifiedLiveHubClient(local, mode == LaunchMode.ReadOnly, DaemonViewClient.ForLiveControl(),

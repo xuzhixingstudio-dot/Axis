@@ -137,6 +137,27 @@ public sealed class InterfaceTests : IDisposable
     // ---- Queue ----
 
     [Fact]
+    public async Task PendingRestoresForDifferentModelsNeverReplaceEachOther()
+    {
+        var queue = new WriteQueue();
+        var gate = new TaskCompletionSource();
+        var ran = new List<string>();
+        queue.Post("busy", "read", () => gate.Task);
+        const string a = "1234:0001", b = "1234:0002";
+        foreach (var id in new[] { a, b })
+            queue.Post(WriteQueue.Everything, WriteQueue.SlotOf(new RestoreIgnoredDevices([id])),
+                () => { ran.Add(id); return Task.CompletedTask; });
+        Assert.Empty(ran);
+        gate.SetResult();
+        await Until(() => !queue.Busy);
+        Assert.Equal([a, b], ran);
+        var both = WriteQueue.SlotOf(new RestoreIgnoredDevices([a, b]));
+        Assert.Equal(both, WriteQueue.SlotOf(new RestoreIgnoredDevices([b, a])));
+        Assert.False(WriteQueue.Replaces(WriteQueue.SlotOf(new RestoreIgnoredDevices([a])), both));
+        Assert.NotEqual(both, WriteQueue.SlotOf(new IgnoreUnmatchedDevices([a, b])));
+    }
+
+    [Fact]
     public async Task OneDeviceWritesInOrderAndKeepsOnlyTheLatestTarget()
     {
         var queue = new WriteQueue();
